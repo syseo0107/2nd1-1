@@ -21,7 +21,7 @@ PROMPT_FILE = Path(__file__).resolve().parent.parent / "prompts" / "reason.txt"
 TONES = {
     "editor": {
         "name": "차분한 에디터",
-        "guide": "여행 잡지 에디터가 조용히 권하는 존댓말. '~해요', '~하세요'로 끝내고 느낌표는 쓰지 않는다.",
+        "guide": "여행 잡지 에디터가 조용히 권하는 존댓말. '~해요', '~하세요'로 끝내고 '~습니다'와 느낌표는 쓰지 않는다.",
     },
     "friend": {
         "name": "신난 친구",
