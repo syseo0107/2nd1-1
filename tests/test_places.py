@@ -1,18 +1,26 @@
 """TourAPI 응답을 흉내 내어 서버의 성공·0건·실패 처리를 확인한다. 실제 API는 부르지 않는다."""
 
-import httpx
+import asyncio
+import json
+
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
 import app as server
-from core import places, reasons
+from core import http, places, reasons
 
 client = TestClient(server.app)
 URL = "/api/recommend?region=11&type=12&tone=editor"
 
 
+def ok(data):
+    """HTTP 200과 JSON 본문."""
+    return 200, json.dumps(data, ensure_ascii=False)
+
+
 def tour_response(items):
-    return {"response": {"header": {"resultCode": "0000"}, "body": {"items": items}}}
+    return ok({"response": {"header": {"resultCode": "0000"}, "body": {"items": items}}})
 
 
 def row(number):
@@ -32,21 +40,24 @@ def tour(monkeypatch):
     calls = []
 
     def set_reply(reply):
-        def fake_get(url, params, timeout):
+        async def fake_get(url, *, params=None, headers=None, timeout):
             calls.append((url, params))
             if isinstance(reply, Exception):
                 raise reply
             return reply
 
-        monkeypatch.setattr(places.httpx, "get", fake_get)
+        monkeypatch.setattr(http, "get_text", fake_get)
         return calls
 
     return set_reply
 
 
 def test_success_is_cut_to_limit(tour, monkeypatch):
-    monkeypatch.setattr(reasons, "_generate", lambda prompt: "[]")
-    calls = tour(httpx.Response(200, json=tour_response({"item": [row(n) for n in range(1, 10)]})))
+    async def no_reasons(prompt):
+        return "[]"
+
+    monkeypatch.setattr(reasons, "_generate", no_reasons)
+    calls = tour(tour_response({"item": [row(n) for n in range(1, 10)]}))
     body = client.get(URL).json()
     assert len(body["items"]) == places.MAX_PLACES
     assert body["items"][0]["name"] == "장소1"
@@ -58,7 +69,7 @@ def test_success_is_cut_to_limit(tour, monkeypatch):
 
 
 def test_no_result(tour):
-    tour(httpx.Response(200, json=tour_response("")))
+    tour(tour_response(""))
     response = client.get(URL)
     assert response.status_code == 200
     assert response.json()["items"] == []
@@ -68,16 +79,13 @@ def test_no_result(tour):
 @pytest.mark.parametrize(
     "reply",
     [
-        httpx.ConnectTimeout("serviceKey=secret"),
-        httpx.Response(401, text="Unauthorized"),
+        http.HttpError("ConnectTimeout"),
+        (401, "Unauthorized"),
         # 등록되지 않은 키로 실제 호출했을 때 받은 모양 (HTTP 403)
-        httpx.Response(
-            403,
-            json={"OpenAPI_ServiceResponse": {"cmmMsgHeader": {"errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}}},
-        ),
-        httpx.Response(200, text="<OpenAPI_ServiceResponse>SERVICE_KEY_IS_NOT_REGISTERED_ERROR"),
-        httpx.Response(200, json={"resultCode": "10", "resultMsg": "INVALID_REQUEST_PARAMETER_ERROR"}),
-        httpx.Response(200, json={"response": {"header": {"resultCode": "22"}, "body": {}}}),
+        (403, '{"OpenAPI_ServiceResponse": {"cmmMsgHeader": {"errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}}}'),
+        (200, "<OpenAPI_ServiceResponse>SERVICE_KEY_IS_NOT_REGISTERED_ERROR"),
+        ok({"resultCode": "10", "resultMsg": "INVALID_REQUEST_PARAMETER_ERROR"}),
+        ok({"response": {"header": {"resultCode": "22"}, "body": {}}}),
     ],
 )
 def test_failure_is_reported(tour, reply):
@@ -94,7 +102,7 @@ def test_missing_key(monkeypatch):
 
 
 def test_options(tour):
-    tour(httpx.Response(200, json=tour_response({"item": [{"code": "11", "name": "서울특별시"}]})))
+    tour(tour_response({"item": [{"code": "11", "name": "서울특별시"}]}))
     body = client.get("/api/options").json()
     assert body["regions"] == [{"code": "11", "name": "서울특별시"}]
     assert {"code": "12", "name": "관광지"} in body["types"]
@@ -117,3 +125,38 @@ def test_unknown_addresses():
 
     assert client.get("/about.html").status_code == 200
     assert client.get("/api/ping").json() == {"status": "ok"}
+
+
+@pytest.fixture
+def outside(monkeypatch):
+    """외부로 나가는 요청을 가로채 정해 둔 응답을 돌려준다."""
+    requests = []
+
+    def set_reply(reply):
+        def handler(request):
+            requests.append(request)
+            if isinstance(reply, Exception):
+                raise reply
+            return reply
+
+        real = httpx2.AsyncClient
+        monkeypatch.setattr(
+            http.httpx2, "AsyncClient", lambda **options: real(transport=httpx2.MockTransport(handler), **options)
+        )
+        return requests
+
+    return set_reply
+
+
+def test_get_text_returns_status_and_body(outside):
+    requests = outside(httpx2.Response(200, text="본문"))
+    result = asyncio.run(http.get_text("https://example.com/a", params={"serviceKey": "abc+def=="}, timeout=3))
+    assert result == (200, "본문")
+    assert str(requests[0].url) == "https://example.com/a?serviceKey=abc%2Bdef%3D%3D"
+
+
+def test_get_text_error_hides_address(outside):
+    outside(httpx2.ConnectTimeout("https://example.com/a?serviceKey=secret"))
+    with pytest.raises(http.HttpError) as caught:
+        asyncio.run(http.get_text("https://example.com/a", params={"serviceKey": "secret"}, timeout=3))
+    assert str(caught.value) == "ConnectTimeout"

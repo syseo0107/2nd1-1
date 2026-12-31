@@ -20,7 +20,10 @@ FOUND = [
 
 @pytest.fixture(autouse=True)
 def found(monkeypatch):
-    monkeypatch.setattr(places, "fetch_places", lambda region, place_type: FOUND)
+    async def fake(region, place_type):
+        return FOUND
+
+    monkeypatch.setattr(places, "fetch_places", fake)
 
 
 def answer_with(monkeypatch, reply, prompts=None):

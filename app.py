@@ -3,20 +3,23 @@
 import logging
 from pathlib import Path
 
-from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
 from core import places, reasons
 
 BASE_DIR = Path(__file__).resolve().parent
+ENV_FILE = BASE_DIR / ".env"
 
-# 로컬에서만 .env 를 읽는다. 배포 환경에는 .env 파일이 없고 Vercel 환경변수가 쓰인다.
-load_dotenv(BASE_DIR / ".env")
+# 로컬에서만 .env 를 읽는다. 배포 환경에는 .env 파일이 없고 배포 서비스에 등록한 환경변수가 쓰인다.
+if ENV_FILE.is_file():
+    from dotenv import load_dotenv
+
+    load_dotenv(ENV_FILE)
 
 log = logging.getLogger("uvicorn.error")
-# httpx는 INFO 로그에 요청 주소를 통째로 남긴다. 주소에 인증키가 들어 있어 막아 둔다.
-logging.getLogger("httpx").setLevel(logging.WARNING)
+# httpx2는 INFO 로그에 요청 주소를 통째로 남긴다. 주소에 인증키가 들어 있어 막아 둔다.
+logging.getLogger("httpx2").setLevel(logging.WARNING)
 
 PLACES_FAILED = "장소 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."
 REASONS_FAILED = "추천 이유를 불러오지 못한 장소가 있습니다."
@@ -31,10 +34,10 @@ def ping():
 
 
 @app.get("/api/options")
-def options():
+async def options():
     """화면의 선택 상자에 넣을 지역, 장소 종류, 말투."""
     try:
-        regions = places.fetch_regions()
+        regions = await places.fetch_regions()
     except places.PlacesError as exc:
         log.error("시도 목록 호출 실패: %s", exc)
         return JSONResponse({"regions": [], "error": PLACES_FAILED}, status_code=502)
@@ -50,7 +53,7 @@ async def recommend(region: str = "", type: str = "", tone: str = ""):
         return JSONResponse({"items": [], "error": BAD_REQUEST}, status_code=400)
 
     try:
-        found = places.fetch_places(region, type)
+        found = await places.fetch_places(region, type)
     except places.PlacesError as exc:
         log.error("장소 목록 호출 실패: %s", exc)
         return JSONResponse({"items": [], "error": PLACES_FAILED}, status_code=502)
@@ -81,7 +84,7 @@ async def recommend(region: str = "", type: str = "", tone: str = ""):
 
 
 @app.get("/api/{rest:path}")
-def unknown_api(rest: str):
+async def unknown_api(rest: str):
     """없는 /api/ 주소는 화면 대신 JSON으로 알린다."""
     return JSONResponse({"error": "없는 API 주소입니다."}, status_code=404)
 

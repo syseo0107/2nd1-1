@@ -1,9 +1,10 @@
 """한국관광공사 TourAPI 호출. 장소 이름과 주소는 여기서 받은 값만 쓴다."""
 
+import json
 import os
 from urllib.parse import unquote
 
-import httpx
+from . import http
 
 BASE_URL = "https://apis.data.go.kr/B551011/KorService2"
 TIMEOUT_SECONDS = 8
@@ -26,7 +27,7 @@ class PlacesError(Exception):
     """장소 데이터 API에서 정상 응답을 받지 못했다."""
 
 
-def _call(operation: str, params: dict) -> list[dict]:
+async def _call(operation: str, params: dict) -> list[dict]:
     key = os.getenv("TOUR_API_KEY", "").strip()
     if not key:
         raise PlacesError("환경변수 TOUR_API_KEY가 없음")
@@ -41,17 +42,16 @@ def _call(operation: str, params: dict) -> list[dict]:
         **params,
     }
     try:
-        response = httpx.get(f"{BASE_URL}/{operation}", params=query, timeout=TIMEOUT_SECONDS)
-    except httpx.HTTPError as exc:
-        # httpx 오류 문구에는 키가 든 주소가 섞일 수 있어 오류 종류만 남긴다.
-        raise PlacesError(f"연결 실패: {type(exc).__name__}") from None
+        status, text = await http.get_text(f"{BASE_URL}/{operation}", params=query, timeout=TIMEOUT_SECONDS)
+    except http.HttpError as exc:
+        raise PlacesError(f"연결 실패: {exc}") from None
 
-    if response.status_code != 200:
-        raise PlacesError(f"HTTP {response.status_code}")
+    if status != 200:
+        raise PlacesError(f"HTTP {status}")
 
     # 키 오류 등은 HTTP 200이어도 XML이나 다른 모양의 JSON으로 온다.
     try:
-        data = response.json()
+        data = json.loads(text)
     except ValueError:
         raise PlacesError("JSON이 아닌 응답(인증키 오류일 수 있음)") from None
 
@@ -71,9 +71,9 @@ def _call(operation: str, params: dict) -> list[dict]:
     return [rows] if isinstance(rows, dict) else rows
 
 
-def fetch_regions() -> list[dict]:
+async def fetch_regions() -> list[dict]:
     """시도 목록을 [{code, name}] 으로 돌려준다."""
-    rows = _call("ldongCode2", {"numOfRows": 50})
+    rows = await _call("ldongCode2", {"numOfRows": 50})
     regions = [
         {"code": str(row["code"]), "name": row["name"]}
         for row in rows
@@ -84,9 +84,9 @@ def fetch_regions() -> list[dict]:
     return regions
 
 
-def fetch_places(region: str, place_type: str) -> list[dict]:
+async def fetch_places(region: str, place_type: str) -> list[dict]:
     """조건에 맞는 장소를 최대 MAX_PLACES곳 돌려준다. 없으면 빈 목록."""
-    rows = _call(
+    rows = await _call(
         "areaBasedList2",
         {
             "numOfRows": MAX_PLACES,
