@@ -1,12 +1,13 @@
 """머물지도 서버. 화면(frontend/)과 /api/ 경로를 같은 주소에서 제공한다."""
 
+import asyncio
 import logging
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from core import places, reasons
+from core import nearby, places, reasons
 
 BASE_DIR = Path(__file__).resolve().parent
 ENV_FILE = BASE_DIR / ".env"
@@ -60,12 +61,12 @@ async def recommend(region: str = "", type: str = "", tone: str = ""):
     if not found:
         return {"items": []}
 
-    # 화면과 LLM에 같은 목록을 쓴다. LLM이 실패해도 목록은 남긴다.
-    try:
-        written = await reasons.fetch_reasons(found, places.PLACE_TYPES[type], tone)
-    except reasons.ReasonsError as exc:
-        log.error("추천 이유 호출 실패: %s", exc)
-        written = {}
+    # 화면과 LLM에 같은 목록을 쓴다. 추천 이유(LLM)와 가까운 지하철역(카카오)을 동시에 요청하고,
+    # 둘 중 무엇이 실패해도 목록은 남긴다.
+    written, stations = await asyncio.gather(
+        _reasons(found, places.PLACE_TYPES[type], tone),
+        _stations(found),
+    )
 
     # 화면에는 장소 번호(id)를 빼고 보낸다. 번호는 장소와 추천 이유를 잇는 데만 쓴다.
     items = [
@@ -74,6 +75,8 @@ async def recommend(region: str = "", type: str = "", tone: str = ""):
             "address": place["address"],
             "image": place["image"],
             "reason": written.get(place["id"]),
+            "station": stations.get(place["id"]),
+            "map_url": nearby.map_link(place),
         }
         for place in found
     ]
@@ -81,6 +84,21 @@ async def recommend(region: str = "", type: str = "", tone: str = ""):
     if len(written) < len(found):
         result["notice"] = REASONS_FAILED
     return result
+
+
+async def _reasons(found: list[dict], type_name: str, tone: str) -> dict:
+    try:
+        return await reasons.fetch_reasons(found, type_name, tone)
+    except reasons.ReasonsError as exc:
+        log.error("추천 이유 호출 실패: %s", exc)
+        return {}
+
+
+async def _stations(found: list[dict]) -> dict:
+    stations, failure = await nearby.fetch_stations(found)
+    if failure:
+        log.error("가까운 지하철역 호출 실패: %s", failure)
+    return stations
 
 
 @app.get("/api/{rest:path}")

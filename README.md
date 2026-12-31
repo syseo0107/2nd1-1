@@ -21,6 +21,7 @@
 |---|---|
 | `TOUR_API_KEY` | 공공데이터포털에서 발급한 TourAPI 인증키 |
 | `ANTHROPIC_API_KEY` | Codyssey에서 받은 Anthropic 방식 API 키 (Claude 호출용) |
+| `KAKAO_REST_API_KEY` | 카카오 디벨로퍼스 앱의 REST API 키 (가까운 지하철역 찾기) |
 
 ## 내 컴퓨터에서 실행
 
@@ -44,6 +45,8 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 | `app.py` | 서버 시작 파일과 `/api/` 경로 |
 | `core/places.py` | TourAPI 호출 |
 | `core/reasons.py` | Claude 호출과 말투 정의 |
+| `core/nearby.py` | 카카오 로컬 API 호출 (가까운 지하철역) |
+| `core/http.py` | 외부 API 요청 공통 함수 |
 | `prompts/reason.txt` | 추천 이유 프롬프트 |
 | [기획서.md](기획서.md) | 서비스 기획 |
 | [제작검증기록.md](제작검증기록.md) | 제작 과정과 확인 기록 |

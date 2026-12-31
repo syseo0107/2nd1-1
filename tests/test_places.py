@@ -108,6 +108,13 @@ def test_options(tour):
     assert {"code": "12", "name": "관광지"} in body["types"]
 
 
+def test_coordinates_are_checked():
+    assert places._position({"mapx": "126.97", "mapy": "37.57"}) == (126.97, 37.57)
+    assert places._position({"mapx": "0", "mapy": "0"}) == (None, None)
+    assert places._position({"mapx": "", "mapy": None}) == (None, None)
+    assert places._position({}) == (None, None)
+
+
 def test_bad_condition():
     assert client.get("/api/recommend?region=abc&type=12&tone=editor").status_code == 400
     assert client.get("/api/recommend?region=11&type=99&tone=editor").status_code == 400

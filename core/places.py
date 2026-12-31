@@ -84,6 +84,17 @@ async def fetch_regions() -> list[dict]:
     return regions
 
 
+def _position(row: dict) -> tuple[float, float] | tuple[None, None]:
+    """장소의 (경도, 위도). 값이 없거나 우리나라 범위 밖이면 (None, None)."""
+    try:
+        x, y = float(row.get("mapx")), float(row.get("mapy"))
+    except (TypeError, ValueError):
+        return None, None
+    if 124 <= x <= 132 and 33 <= y <= 39:
+        return x, y
+    return None, None
+
+
 async def fetch_places(region: str, place_type: str) -> list[dict]:
     """조건에 맞는 장소를 최대 MAX_PLACES곳 돌려준다. 없으면 빈 목록."""
     rows = await _call(
@@ -101,12 +112,15 @@ async def fetch_places(region: str, place_type: str) -> list[dict]:
             continue
         address = " ".join(part for part in (row.get("addr1"), row.get("addr2")) if part)
         image = (row.get("firstimage") or "").replace("http://", "https://", 1)
+        x, y = _position(row)
         places.append(
             {
                 "id": str(row["contentid"]),
                 "name": row["title"],
                 "address": address,
                 "image": image or None,
+                "x": x,
+                "y": y,
             }
         )
     return places

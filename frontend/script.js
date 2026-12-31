@@ -39,6 +39,10 @@ function showMessage(text, retry) {
   }
 }
 
+function distance(meters) {
+  return meters >= 1000 ? `${(meters / 1000).toFixed(1)}km` : `${meters}m`;
+}
+
 function card(place) {
   const item = element("li", "card");
   if (place.image) {
@@ -57,8 +61,13 @@ function card(place) {
       : element("p", "reason missing", "추천 이유를 불러오지 못했습니다."),
   );
 
+  if (place.station) {
+    const { name, distance: meters } = place.station;
+    item.append(element("p", "station", `가까운 지하철역: ${name} (직선 ${distance(meters)})`));
+  }
+
   const map = element("a", "map", "카카오맵에서 보기");
-  map.href = `https://map.kakao.com/link/search/${encodeURIComponent(place.name)}`;
+  map.href = place.map_url || `https://map.kakao.com/link/search/${encodeURIComponent(place.name)}`;
   map.target = "_blank";
   map.rel = "noopener";
   item.append(map);
