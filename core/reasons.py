@@ -1,10 +1,14 @@
 """Claude 호출. 장소 목록 전체를 한 번에 보내 추천 이유 문장만 받는다."""
 
 import json
+import logging
 import os
+import re
 from pathlib import Path
 
 import anthropic
+
+log = logging.getLogger("uvicorn.error")
 
 # Codyssey가 제공하는 Anthropic 방식 API 주소. 공식 라이브러리(anthropic)가 이 주소로 요청을 보낸다.
 BASE_URL = "https://copa.codyssey.kr"
@@ -82,25 +86,47 @@ async def _generate(prompt: str) -> str:
     return "".join(block.text for block in message.content if block.type == "text")
 
 
+# JSON 규칙에 어긋난 답에서 {"id": ..., "reason": "..."} 한 덩어리를 찾는다.
+ITEM = re.compile(r'\{\s*"id"\s*:\s*"?([^",}\s]+)"?\s*,\s*"reason"\s*:\s*"(.*?)"\s*\}', re.DOTALL)
+# 로그에 남기는 답변 길이. 원인을 찾을 만큼만 남긴다.
+LOG_HEAD = 300
+
+
 def parse_answer(text: str) -> list:
     """답변에서 JSON 배열만 꺼낸다. 앞뒤에 설명이나 코드 표시가 붙어 있어도 읽는다."""
     start, end = text.find("["), text.rfind("]")
     if start == -1 or end < start:
         raise ValueError("답변에 JSON 배열이 없음")
-    return json.loads(text[start : end + 1])
+    try:
+        return json.loads(text[start : end + 1])
+    except ValueError:
+        # 문장 안에 큰따옴표를 그대로 쓰는 등 JSON 규칙에 어긋난 답이 온다. 장소별로 id와 reason만 골라 읽는다.
+        found = [
+            {"id": m.group(1), "reason": m.group(2).replace('\\"', '"').replace("\\n", " ")}
+            for m in ITEM.finditer(text)
+        ]
+        if not found:
+            raise
+        log.warning("추천 이유 답변이 JSON 규칙에 어긋나 장소별로 골라 읽음. 답변 앞부분: %r", text[:LOG_HEAD])
+        return found
 
 
 async def fetch_reasons(
     places: list[dict], type_name: str, tone: str, stations: dict | None = None
 ) -> dict[str, str]:
     """{장소 id: 추천 이유}. 목록에 없는 id와 빈 문장은 버린다."""
+    # 어떤 이유로 실패해도 장소 목록은 보여 줘야 하므로 한 가지 오류로 모은다.
     try:
-        answers = parse_answer(await _generate(build_prompt(places, type_name, tone, stations)))
+        text = await _generate(build_prompt(places, type_name, tone, stations))
     except ReasonsError:
         raise
     except Exception as exc:
-        # 어떤 이유로 실패해도 장소 목록은 보여 줘야 하므로 한 가지 오류로 모은다.
         raise ReasonsError(type(exc).__name__) from None
+    try:
+        answers = parse_answer(text)
+    except Exception as exc:
+        # 답은 왔는데 읽지 못했다. 원인을 찾을 수 있게 답변 앞부분을 함께 남긴다.
+        raise ReasonsError(f"{type(exc).__name__}. 답변 앞부분: {text[:LOG_HEAD]!r}") from None
 
     known = {place["id"] for place in places}
     reasons = {}

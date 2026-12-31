@@ -72,6 +72,22 @@ def test_answer_with_extra_text(monkeypatch):
     assert "notice" not in body
 
 
+@pytest.mark.parametrize(
+    "reply",
+    [
+        # 문장 안에 큰따옴표를 그대로 쓴 답
+        '[{"id": "1", "reason": "이름처럼 "공원"을 걷기 좋아요."}, {"id": "2", "reason": "나 이유"}]',
+        # 배열 뒤에 대괄호가 든 설명이 붙고 id가 숫자로 온 답
+        '[{"id": 1, "reason": "이름처럼 \\"공원\\"을 걷기 좋아요."},\n {"id": 2, "reason": "나 이유"}]\n[참고] 주어진 정보만 썼습니다.',
+    ],
+)
+def test_broken_json_is_read_by_place(monkeypatch, reply):
+    answer_with(monkeypatch, reply)
+    body = ask()
+    assert [item["reason"] for item in body["items"]] == ['이름처럼 "공원"을 걷기 좋아요.', "나 이유"]
+    assert "notice" not in body
+
+
 def test_partial_reasons(monkeypatch):
     answer_with(monkeypatch, '[{"id": "1", "reason": "가 이유"}, {"id": "2", "reason": ""}, "이유"]')
     body = ask()
