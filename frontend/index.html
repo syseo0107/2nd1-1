@@ -10,6 +10,21 @@
   <main>
     <h1>머물지도</h1>
     <p>지역과 장소 종류를 고르면, 가 볼 만한 곳을 이유와 함께 알려 드려요.</p>
+
+    <form id="form">
+      <label>지역
+        <select id="region" required disabled></select>
+      </label>
+      <label>장소 종류
+        <select id="type" required disabled></select>
+      </label>
+      <button id="submit" disabled>찾기</button>
+    </form>
+
+    <p id="message" role="status"></p>
+    <ul id="list"></ul>
   </main>
+  <footer>장소 정보와 사진: 한국관광공사 TourAPI</footer>
+  <script src="/script.js"></script>
 </body>
 </html>
