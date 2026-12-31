@@ -1,0 +1,17 @@
+// Cloudflare Workers 설정. 서버(FastAPI)를 Workers에 올릴 때 쓴다.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Cloudflare 대시보드에서 저장소를 연결할 때 Worker 이름을 이 값과 같게 둔다.
+  "name": "2nd1-1",
+  "main": "src/worker.py",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["python_workers"],
+  // 화면은 GitHub Pages가 주고, 같은 주소에서 /api/ 로 시작하는 요청만 이 서버가 받는다.
+  "routes": [{ "pattern": "2nd1-1.uxdbea.com/api/*", "zone_name": "uxdbea.com" }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // API 키는 여기에 적지 않는다. 대시보드의 Variables and Secrets 에 Secret 으로 등록한다.
+  // 대시보드에서 넣은 값이 배포 때 지워지지 않게 한다.
+  "keep_vars": true,
+  "observability": { "enabled": true }
+}

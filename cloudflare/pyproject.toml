@@ -1,0 +1,17 @@
+# Cloudflare Workers에 서버를 올릴 때 쓰는 설정이다.
+# 로컬에서 서버를 띄울 때는 저장소 루트의 requirements.txt 를 쓴다.
+[project]
+name = "meomuljido-server"
+version = "0.1.0"
+description = "머물지도 서버 (Cloudflare Workers 배포용)"
+requires-python = ">=3.13"
+# Workers에 함께 올라가는 라이브러리. 서버 코드가 배포 환경에서 불러오는 것만 적는다.
+dependencies = [
+    "fastapi",
+]
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+]

@@ -1,0 +1,13 @@
+# 배포할 때 deploy.sh 가 저장소 루트에서 복사해 오는 서버 코드
+src/app.py
+src/core/
+src/prompts/
+
+# 배포 도구가 만드는 파일
+python_modules/
+.venv/
+.venv-workers/
+.wrangler/
+node_modules/
+uv.lock
+pylock.toml
