@@ -1,0 +1,126 @@
+"""한국관광공사 TourAPI 호출. 장소 이름과 주소는 여기서 받은 값만 쓴다."""
+
+import json
+import os
+from urllib.parse import unquote
+
+from . import http
+
+BASE_URL = "https://apis.data.go.kr/B551011/KorService2"
+TIMEOUT_SECONDS = 8
+
+# LLM에 보내고 화면에 보여 줄 장소 수의 상한
+MAX_PLACES = 6
+
+# TourAPI contentTypeId
+PLACE_TYPES = {
+    "12": "관광지",
+    "14": "문화시설",
+    "28": "레포츠",
+    "32": "숙박",
+    "38": "쇼핑",
+    "39": "음식점",
+}
+
+
+class PlacesError(Exception):
+    """장소 데이터 API에서 정상 응답을 받지 못했다."""
+
+
+async def _call(operation: str, params: dict) -> list[dict]:
+    key = os.getenv("TOUR_API_KEY", "").strip()
+    if not key:
+        raise PlacesError("환경변수 TOUR_API_KEY가 없음")
+
+    query = {
+        # 인코딩된 키를 넣어도 두 번 인코딩되지 않게 먼저 푼다.
+        "serviceKey": unquote(key),
+        "MobileOS": "ETC",
+        "MobileApp": "meomuljido",
+        "_type": "json",
+        "pageNo": 1,
+        **params,
+    }
+    try:
+        status, text = await http.get_text(f"{BASE_URL}/{operation}", params=query, timeout=TIMEOUT_SECONDS)
+    except http.HttpError as exc:
+        raise PlacesError(f"연결 실패: {exc}") from None
+
+    if status != 200:
+        raise PlacesError(f"HTTP {status}")
+
+    # 키 오류 등은 HTTP 200이어도 XML이나 다른 모양의 JSON으로 온다.
+    try:
+        data = json.loads(text)
+    except ValueError:
+        raise PlacesError("JSON이 아닌 응답(인증키 오류일 수 있음)") from None
+
+    try:
+        header = data["response"]["header"]
+        body = data["response"]["body"]
+        code = header["resultCode"]
+    except (KeyError, TypeError):
+        code = data.get("resultCode") if isinstance(data, dict) else None
+        raise PlacesError(f"예상과 다른 응답 모양, resultCode={code}") from None
+    if code != "0000":
+        raise PlacesError(f"오류 응답, resultCode={code}")
+
+    # 결과가 0건이면 items가 빈 문자열로 온다.
+    items = body.get("items") or {}
+    rows = items.get("item") or []
+    return [rows] if isinstance(rows, dict) else rows
+
+
+async def fetch_regions() -> list[dict]:
+    """시도 목록을 [{code, name}] 으로 돌려준다."""
+    rows = await _call("ldongCode2", {"numOfRows": 50})
+    regions = [
+        {"code": str(row["code"]), "name": row["name"]}
+        for row in rows
+        if row.get("code") and row.get("name")
+    ]
+    if not regions:
+        raise PlacesError("시도 목록이 비어 있음")
+    return regions
+
+
+def _position(row: dict) -> tuple[float, float] | tuple[None, None]:
+    """장소의 (경도, 위도). 값이 없거나 우리나라 범위 밖이면 (None, None)."""
+    try:
+        x, y = float(row.get("mapx")), float(row.get("mapy"))
+    except (TypeError, ValueError):
+        return None, None
+    if 124 <= x <= 132 and 33 <= y <= 39:
+        return x, y
+    return None, None
+
+
+async def fetch_places(region: str, place_type: str) -> list[dict]:
+    """조건에 맞는 장소를 최대 MAX_PLACES곳 돌려준다. 없으면 빈 목록."""
+    rows = await _call(
+        "areaBasedList2",
+        {
+            "numOfRows": MAX_PLACES,
+            "arrange": "Q",  # 대표 사진이 있는 장소를 최근 수정 순으로
+            "contentTypeId": place_type,
+            "lDongRegnCd": region,
+        },
+    )
+    places = []
+    for row in rows[:MAX_PLACES]:
+        if not row.get("contentid") or not row.get("title"):
+            continue
+        address = " ".join(part for part in (row.get("addr1"), row.get("addr2")) if part)
+        image = (row.get("firstimage") or "").replace("http://", "https://", 1)
+        x, y = _position(row)
+        places.append(
+            {
+                "id": str(row["contentid"]),
+                "name": row["title"],
+                "address": address,
+                "image": image or None,
+                "x": x,
+                "y": y,
+            }
+        )
+    return places

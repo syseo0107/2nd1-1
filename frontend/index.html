@@ -4,12 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>머물지도</title>
+  <meta name="description" content="지역과 장소 종류를 고르면, 가 볼 만한 곳을 이유와 함께 알려 주는 여행지 추천 서비스">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <main>
-    <h1>머물지도</h1>
-    <p>지역과 장소 종류를 고르면, 가 볼 만한 곳을 이유와 함께 알려 드려요.</p>
+    <header class="top">
+      <h1>머물지도</h1>
+      <a href="/about.html">이용 안내</a>
+    </header>
+    <p class="intro">지역과 장소 종류를 고르면, 가 볼 만한 곳을 이유와 함께 알려 드려요.</p>
+
+    <form id="form">
+      <label>지역
+        <select id="region" required disabled></select>
+      </label>
+      <label>장소 종류
+        <select id="type" required disabled></select>
+      </label>
+      <fieldset id="tones">
+        <legend>추천 이유 말투</legend>
+      </fieldset>
+      <button id="submit" disabled>찾기</button>
+    </form>
+
+    <p id="message" role="status"></p>
+    <p id="notice" hidden>추천 이유는 AI가 장소 이름과 주소를 보고 썼어요. 가기 전에 운영 여부를 확인하세요.</p>
+    <ul id="list"></ul>
   </main>
+  <footer>장소 정보와 사진: 한국관광공사 TourAPI · 가까운 지하철역: 카카오 로컬 API</footer>
+  <script src="/script.js"></script>
 </body>
 </html>

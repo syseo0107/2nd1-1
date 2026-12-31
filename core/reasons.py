@@ -1,0 +1,107 @@
+"""Claude 호출. 장소 목록 전체를 한 번에 보내 추천 이유 문장만 받는다."""
+
+import json
+import os
+from pathlib import Path
+
+import anthropic
+
+# Codyssey가 제공하는 Anthropic 방식 API 주소. 공식 라이브러리(anthropic)가 이 주소로 요청을 보낸다.
+BASE_URL = "https://copa.codyssey.kr"
+# 이 주소에서 동작을 확인한 요청 버전. 라이브러리 기본값 대신 이 값을 보낸다.
+API_VERSION = "2023-06-01"
+MODEL = "claude-haiku-4"
+# 장소 6곳에 한 문장씩이면 수백 토큰이다. 문장이 길어져도 잘리지 않게 넉넉히 둔다.
+MAX_TOKENS = 2000
+TIMEOUT_SECONDS = 15
+
+# 실행 위치가 달라도 찾을 수 있게 이 파일 위치를 기준으로 경로를 정한다.
+PROMPT_FILE = Path(__file__).resolve().parent.parent / "prompts" / "reason.txt"
+
+TONES = {
+    "editor": {
+        "name": "차분한 에디터",
+        "guide": "여행 잡지 에디터가 조용히 권하는 존댓말. '~해요', '~하세요'로 끝내고 느낌표는 쓰지 않는다.",
+    },
+    "friend": {
+        "name": "신난 친구",
+        "guide": "먼저 다녀온 친구가 신나서 알려 주는 반말. '~야', '~거든', '~해 봐'로 끝내고 느낌표를 한 번 쓴다.",
+    },
+}
+
+
+class ReasonsError(Exception):
+    """LLM에서 추천 이유를 받지 못했다."""
+
+
+def build_prompt(places: list[dict], type_name: str, tone: str) -> str:
+    # LLM에는 이유를 쓰는 데 필요한 값만 보낸다.
+    listed = [
+        {"id": p["id"], "name": p["name"], "address": p["address"], "type": type_name}
+        for p in places
+    ]
+    template = PROMPT_FILE.read_text(encoding="utf-8")
+    return template.replace("{tone}", TONES[tone]["guide"]).replace(
+        "{places}", json.dumps(listed, ensure_ascii=False)
+    )
+
+
+async def _generate(prompt: str) -> str:
+    key = os.getenv("ANTHROPIC_API_KEY", "").strip()
+    if not key:
+        raise ReasonsError("환경변수 ANTHROPIC_API_KEY가 없음")
+    try:
+        async with anthropic.AsyncAnthropic(
+            api_key=key,
+            base_url=BASE_URL,
+            timeout=TIMEOUT_SECONDS,
+            max_retries=1,
+            # 이 주소에서 동작을 확인한 방식대로 키를 x-api-key 헤더로도 보낸다.
+            default_headers={"anthropic-version": API_VERSION, "x-api-key": key},
+        ) as client:
+            message = await client.messages.create(
+                model=MODEL,
+                max_tokens=MAX_TOKENS,
+                messages=[{"role": "user", "content": prompt}],
+            )
+    except anthropic.APITimeoutError:
+        raise ReasonsError("응답 시간 초과") from None
+    except anthropic.APIConnectionError:
+        raise ReasonsError("연결 실패") from None
+    except anthropic.APIStatusError as exc:
+        raise ReasonsError(f"HTTP {exc.status_code}") from None
+
+    # 길이 제한에 걸려 잘렸거나 거절된 답변은 쓰지 않는다.
+    if message.stop_reason in ("max_tokens", "refusal"):
+        raise ReasonsError(f"답변이 끝까지 오지 않음: {message.stop_reason}")
+    return "".join(block.text for block in message.content if block.type == "text")
+
+
+def parse_answer(text: str) -> list:
+    """답변에서 JSON 배열만 꺼낸다. 앞뒤에 설명이나 코드 표시가 붙어 있어도 읽는다."""
+    start, end = text.find("["), text.rfind("]")
+    if start == -1 or end < start:
+        raise ValueError("답변에 JSON 배열이 없음")
+    return json.loads(text[start : end + 1])
+
+
+async def fetch_reasons(places: list[dict], type_name: str, tone: str) -> dict[str, str]:
+    """{장소 id: 추천 이유}. 목록에 없는 id와 빈 문장은 버린다."""
+    try:
+        answers = parse_answer(await _generate(build_prompt(places, type_name, tone)))
+    except ReasonsError:
+        raise
+    except Exception as exc:
+        # 어떤 이유로 실패해도 장소 목록은 보여 줘야 하므로 한 가지 오류로 모은다.
+        raise ReasonsError(type(exc).__name__) from None
+
+    known = {place["id"] for place in places}
+    reasons = {}
+    for answer in answers:
+        if not isinstance(answer, dict):
+            continue
+        place_id = str(answer.get("id", "")).strip()
+        reason = answer.get("reason")
+        if place_id in known and isinstance(reason, str) and reason.strip():
+            reasons[place_id] = reason.strip()
+    return reasons
