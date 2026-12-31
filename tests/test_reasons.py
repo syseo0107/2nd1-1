@@ -88,6 +88,18 @@ def test_broken_json_is_read_by_place(monkeypatch, reply):
     assert "notice" not in body
 
 
+def test_revised_answer_wins(monkeypatch):
+    # 배열을 한 번 쓰고, 고친 문장만 담은 배열을 다시 붙인 답
+    reply = (
+        '```json\n[{"id": "1", "reason": "처음 쓴 가 이유"}, {"id": "2", "reason": "나 이유"}]\n```\n'
+        '다시 확인해 고쳤습니다.\n```json\n[{"id": "1", "reason": "가 이유"}]\n```'
+    )
+    answer_with(monkeypatch, reply)
+    body = ask()
+    assert [item["reason"] for item in body["items"]] == ["가 이유", "나 이유"]
+    assert "notice" not in body
+
+
 def test_partial_reasons(monkeypatch):
     answer_with(monkeypatch, '[{"id": "1", "reason": "가 이유"}, {"id": "2", "reason": ""}, "이유"]')
     body = ask()

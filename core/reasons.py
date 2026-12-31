@@ -93,22 +93,39 @@ LOG_HEAD = 300
 
 
 def parse_answer(text: str) -> list:
-    """답변에서 JSON 배열만 꺼낸다. 앞뒤에 설명이나 코드 표시가 붙어 있어도 읽는다."""
-    start, end = text.find("["), text.rfind("]")
-    if start == -1 or end < start:
-        raise ValueError("답변에 JSON 배열이 없음")
-    try:
-        return json.loads(text[start : end + 1])
-    except ValueError:
-        # 문장 안에 큰따옴표를 그대로 쓰는 등 JSON 규칙에 어긋난 답이 온다. 장소별로 id와 reason만 골라 읽는다.
-        found = [
-            {"id": m.group(1), "reason": m.group(2).replace('\\"', '"').replace("\\n", " ")}
-            for m in ITEM.finditer(text)
-        ]
-        if not found:
-            raise
-        log.warning("추천 이유 답변이 JSON 규칙에 어긋나 장소별로 골라 읽음. 답변 앞부분: %r", text[:LOG_HEAD])
-        return found
+    """답변에서 추천 이유 목록을 꺼낸다. 앞뒤에 설명이나 코드 표시가 붙어 있어도 읽는다.
+
+    LLM이 배열을 한 번 쓰고 고친 배열을 또 붙이는 일이 있다. 배열을 모두 읽어 차례대로 이어 붙이고,
+    같은 장소가 두 번 나오면 뒤에 쓴 문장이 쓰이게 한다.
+    """
+    decoder = json.JSONDecoder()
+    answers, arrays = [], 0
+    index = text.find("[")
+    while index != -1:
+        try:
+            value, stop = decoder.raw_decode(text, index)
+        except ValueError:
+            index = text.find("[", index + 1)
+            continue
+        if isinstance(value, list):
+            answers.extend(value)
+            arrays += 1
+        index = text.find("[", stop)
+    if arrays == 1:
+        return answers
+    if arrays > 1:
+        log.warning("추천 이유 답변에 배열이 %d개라 이어서 읽음. 답변 앞부분: %r", arrays, text[:LOG_HEAD])
+        return answers
+
+    # 문장 안에 큰따옴표를 그대로 쓰는 등 JSON 규칙에 어긋난 답. 장소별로 id와 reason만 골라 읽는다.
+    found = [
+        {"id": m.group(1), "reason": m.group(2).replace('\\"', '"').replace("\\n", " ")}
+        for m in ITEM.finditer(text)
+    ]
+    if not found:
+        raise ValueError("답변에서 추천 이유를 찾지 못함")
+    log.warning("추천 이유 답변이 JSON 규칙에 어긋나 장소별로 골라 읽음. 답변 앞부분: %r", text[:LOG_HEAD])
+    return found
 
 
 async def fetch_reasons(
