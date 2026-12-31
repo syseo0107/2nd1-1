@@ -12,7 +12,7 @@ from workers import WorkerEntrypoint, asgi
 from app import app
 
 # 서버 코드가 os.environ 에서 이름으로 읽는 환경변수.
-ENV_NAMES = ("TOUR_API_KEY", "GEMINI_API_KEY")
+ENV_NAMES = ("TOUR_API_KEY", "ANTHROPIC_API_KEY", "KAKAO_REST_API_KEY")
 
 
 class Default(WorkerEntrypoint):

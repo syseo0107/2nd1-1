@@ -7,7 +7,9 @@ description = "머물지도 서버 (Cloudflare Workers 배포용)"
 requires-python = ">=3.13"
 # Workers에 함께 올라가는 라이브러리. 서버 코드가 배포 환경에서 불러오는 것만 적는다.
 dependencies = [
-    "fastapi",
+    "fastapi>=0.170,<0.171",
+    "httpx2>=2.18,<3",
+    "anthropic>=2.25,<3",
 ]
 
 [dependency-groups]
