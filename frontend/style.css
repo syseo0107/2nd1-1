@@ -63,6 +63,11 @@ select:disabled {
   cursor: default;
 }
 
+.retry {
+  display: block;
+  margin: 8px 0;
+}
+
 :focus-visible {
   outline: 3px solid var(--sage);
   outline-offset: 2px;
@@ -70,7 +75,6 @@ select:disabled {
 
 #message {
   min-height: 44px;
-  line-height: 44px;
   margin: 0 0 8px;
 }
 
@@ -116,4 +120,36 @@ footer {
   form > button {
     width: 100%;
   }
+}
+
+fieldset {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+}
+
+.tone {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: auto;
+  min-height: 44px;
+}
+
+.tone input {
+  accent-color: var(--ink);
+}
+
+.reason {
+  margin: 8px 0 0;
+}
+
+.missing {
+  color: #5c5b54;
 }

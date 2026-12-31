@@ -5,10 +5,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app as server
-from core import places
+from core import places, reasons
 
 client = TestClient(server.app)
-URL = "/api/recommend?region=11&type=12"
+URL = "/api/recommend?region=11&type=12&tone=editor"
 
 
 def tour_response(items):
@@ -44,7 +44,8 @@ def tour(monkeypatch):
     return set_reply
 
 
-def test_success_is_cut_to_limit(tour):
+def test_success_is_cut_to_limit(tour, monkeypatch):
+    monkeypatch.setattr(reasons, "_generate", lambda prompt: "[]")
     calls = tour(httpx.Response(200, json=tour_response({"item": [row(n) for n in range(1, 10)]})))
     body = client.get(URL).json()
     assert len(body["items"]) == places.MAX_PLACES
@@ -94,5 +95,6 @@ def test_options(tour):
 
 
 def test_bad_condition():
-    assert client.get("/api/recommend?region=abc&type=12").status_code == 400
-    assert client.get("/api/recommend?region=11&type=99").status_code == 400
+    assert client.get("/api/recommend?region=abc&type=12&tone=editor").status_code == 400
+    assert client.get("/api/recommend?region=11&type=99&tone=editor").status_code == 400
+    assert client.get("/api/recommend?region=11&type=12&tone=x").status_code == 400

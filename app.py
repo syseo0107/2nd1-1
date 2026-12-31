@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
-from core import places
+from core import places, reasons
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -19,7 +19,8 @@ log = logging.getLogger("uvicorn.error")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 
 PLACES_FAILED = "장소 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."
-BAD_REQUEST = "지역과 장소 종류를 다시 골라 주세요."
+REASONS_FAILED = "추천 이유를 불러오지 못한 장소가 있습니다."
+BAD_REQUEST = "지역, 장소 종류, 말투를 다시 골라 주세요."
 
 app = FastAPI(title="머물지도")
 
@@ -31,19 +32,21 @@ def ping():
 
 @app.get("/api/options")
 def options():
-    """화면의 선택 상자에 넣을 지역과 장소 종류."""
+    """화면의 선택 상자에 넣을 지역, 장소 종류, 말투."""
     try:
         regions = places.fetch_regions()
     except places.PlacesError as exc:
         log.error("시도 목록 호출 실패: %s", exc)
         return JSONResponse({"regions": [], "error": PLACES_FAILED}, status_code=502)
     types = [{"code": code, "name": name} for code, name in places.PLACE_TYPES.items()]
-    return {"regions": regions, "types": types}
+    tones = [{"code": code, "name": tone["name"]} for code, tone in reasons.TONES.items()]
+    return {"regions": regions, "types": types, "tones": tones}
 
 
 @app.get("/api/recommend")
-def recommend(region: str = "", type: str = ""):
-    if not (region.isascii() and region.isdigit()) or type not in places.PLACE_TYPES:
+def recommend(region: str = "", type: str = "", tone: str = ""):
+    valid_region = region.isascii() and region.isdigit()
+    if not valid_region or type not in places.PLACE_TYPES or tone not in reasons.TONES:
         return JSONResponse({"items": [], "error": BAD_REQUEST}, status_code=400)
 
     try:
@@ -51,7 +54,20 @@ def recommend(region: str = "", type: str = ""):
     except places.PlacesError as exc:
         log.error("장소 목록 호출 실패: %s", exc)
         return JSONResponse({"items": [], "error": PLACES_FAILED}, status_code=502)
-    return {"items": found}
+    if not found:
+        return {"items": []}
+
+    # 화면과 LLM에 같은 목록을 쓴다. LLM이 실패해도 목록은 남긴다.
+    try:
+        written = reasons.fetch_reasons(found, places.PLACE_TYPES[type], tone)
+    except reasons.ReasonsError as exc:
+        log.error("추천 이유 호출 실패: %s", exc)
+        written = {}
+
+    result = {"items": [{**place, "reason": written.get(place["id"])} for place in found]}
+    if len(written) < len(found):
+        result["notice"] = REASONS_FAILED
+    return result
 
 
 # /api/ 경로가 먼저 처리되고, 나머지 주소는 frontend/ 의 파일을 돌려준다.

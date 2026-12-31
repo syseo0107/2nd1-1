@@ -1,6 +1,7 @@
 const form = document.querySelector("#form");
 const region = document.querySelector("#region");
 const type = document.querySelector("#type");
+const tones = document.querySelector("#tones");
 const submit = document.querySelector("#submit");
 const message = document.querySelector("#message");
 const list = document.querySelector("#list");
@@ -49,12 +50,31 @@ function card(place) {
   }
   item.append(element("h2", "name", place.name));
   item.append(element("p", "address", place.address || "주소 정보 없음"));
+  item.append(
+    place.reason
+      ? element("p", "reason", place.reason)
+      : element("p", "reason missing", "추천 이유를 불러오지 못했습니다."),
+  );
   return item;
 }
 
 function fillSelect(select, choices) {
   select.replaceChildren(...choices.map(({ code, name }) => new Option(name, code)));
   select.disabled = false;
+}
+
+function fillTones(choices) {
+  const labels = choices.map(({ code, name }, index) => {
+    const label = element("label", "tone");
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "tone";
+    radio.value = code;
+    radio.checked = index === 0;
+    label.append(radio, name);
+    return label;
+  });
+  tones.append(...labels);
 }
 
 async function loadOptions() {
@@ -66,13 +86,15 @@ async function loadOptions() {
   }
   fillSelect(region, data.regions);
   fillSelect(type, data.types);
+  fillTones(data.tones);
   submit.disabled = false;
   showMessage("");
 }
 
 async function search() {
   const condition = `${region.selectedOptions[0].text} ${type.selectedOptions[0].text}`;
-  const query = new URLSearchParams({ region: region.value, type: type.value });
+  const tone = form.elements.tone.value;
+  const query = new URLSearchParams({ region: region.value, type: type.value, tone });
 
   submit.disabled = true;
   list.replaceChildren();
@@ -85,7 +107,8 @@ async function search() {
   } else if (data.items.length === 0) {
     showMessage(`${condition}에 맞는 장소가 없습니다. 다른 조건을 선택해 보세요.`);
   } else {
-    showMessage(`${condition} ${data.items.length}곳`);
+    const notice = data.notice ? `. ${data.notice}` : "";
+    showMessage(`${condition} ${data.items.length}곳${notice}`);
     list.replaceChildren(...data.items.map(card));
   }
 }
