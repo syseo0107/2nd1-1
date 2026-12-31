@@ -1,7 +1,10 @@
 """LLM 응답을 흉내 내어 추천 이유 연결과 실패 처리를 확인한다. 실제 LLM은 부르지 않는다."""
 
+import asyncio
 import json
 
+import anthropic
+import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
@@ -20,6 +23,17 @@ def found(monkeypatch):
     monkeypatch.setattr(places, "fetch_places", lambda region, place_type: FOUND)
 
 
+def answer_with(monkeypatch, reply, prompts=None):
+    """LLM이 돌려줄 글자를 정한다."""
+
+    async def fake(prompt):
+        if prompts is not None:
+            prompts.append(prompt)
+        return reply
+
+    monkeypatch.setattr(reasons, "_generate", fake)
+
+
 def ask(tone="editor"):
     response = client.get(f"/api/recommend?region=11&type=12&tone={tone}")
     assert response.status_code == 200
@@ -28,13 +42,11 @@ def ask(tone="editor"):
 
 def test_reasons_follow_place_id(monkeypatch):
     prompts = []
-
-    def fake(prompt):
-        prompts.append(prompt)
-        # 순서가 바뀌고 목록에 없는 장소가 섞인 응답
-        return json.dumps([{"id": "2", "reason": "나 이유"}, {"id": "9", "reason": "없는 곳"}, {"id": "1", "reason": "가 이유"}])
-
-    monkeypatch.setattr(reasons, "_generate", fake)
+    # 순서가 바뀌고 목록에 없는 장소가 섞인 응답
+    reply = json.dumps(
+        [{"id": "2", "reason": "나 이유"}, {"id": "9", "reason": "없는 곳"}, {"id": "1", "reason": "가 이유"}]
+    )
+    answer_with(monkeypatch, reply, prompts)
     body = ask()
     assert [item["reason"] for item in body["items"]] == ["가 이유", "나 이유"]
     assert "notice" not in body
@@ -42,22 +54,31 @@ def test_reasons_follow_place_id(monkeypatch):
     assert "가 공원" in prompts[0] and "나 미술관" in prompts[0]
 
 
-def test_tone_changes_prompt(monkeypatch):
+def test_tone_changes_prompt():
     prompts = [reasons.build_prompt(FOUND, "관광지", tone) for tone in reasons.TONES]
     assert prompts[0] != prompts[1]
     assert all("{tone}" not in p and "{places}" not in p for p in prompts)
 
 
+def test_answer_with_extra_text(monkeypatch):
+    # 코드 표시와 설명이 붙고 id가 숫자로 온 응답
+    reply = '추천 이유입니다.\n```json\n[{"id": 1, "reason": " 가 이유 "}, {"id": "2", "reason": "나 이유"}]\n```'
+    answer_with(monkeypatch, reply)
+    body = ask()
+    assert [item["reason"] for item in body["items"]] == ["가 이유", "나 이유"]
+    assert "notice" not in body
+
+
 def test_partial_reasons(monkeypatch):
-    monkeypatch.setattr(reasons, "_generate", lambda prompt: '[{"id": "1", "reason": "가 이유"}]')
+    answer_with(monkeypatch, '[{"id": "1", "reason": "가 이유"}, {"id": "2", "reason": ""}, "이유"]')
     body = ask()
     assert [item["reason"] for item in body["items"]] == ["가 이유", None]
     assert body["notice"] == server.REASONS_FAILED
 
 
-@pytest.mark.parametrize("reply", ["", "이유: 좋아요", '{"id": 1}'])
+@pytest.mark.parametrize("reply", ["", "이유: 좋아요", '{"id": 1}', "[1, 2", "[가, 나]"])
 def test_unreadable_answer_keeps_places(monkeypatch, reply):
-    monkeypatch.setattr(reasons, "_generate", lambda prompt: reply)
+    answer_with(monkeypatch, reply)
     body = ask()
     assert [item["name"] for item in body["items"]] == ["가 공원", "나 미술관"]
     assert [item["reason"] for item in body["items"]] == [None, None]
@@ -65,5 +86,71 @@ def test_unreadable_answer_keeps_places(monkeypatch, reply):
 
 
 def test_missing_key_keeps_places(monkeypatch):
-    monkeypatch.setenv("GEMINI_API_KEY", "")
-    assert len(ask()["items"]) == 2
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "")
+    body = ask()
+    assert len(body["items"]) == 2
+    assert body["notice"] == server.REASONS_FAILED
+
+
+def claude_reply(text, stop_reason="end_turn"):
+    return {
+        "id": "msg_1",
+        "type": "message",
+        "role": "assistant",
+        "model": reasons.MODEL,
+        "content": [{"type": "text", "text": text}],
+        "stop_reason": stop_reason,
+        "stop_sequence": None,
+        "usage": {"input_tokens": 10, "output_tokens": 10},
+    }
+
+
+@pytest.fixture
+def claude(monkeypatch):
+    """anthropic 라이브러리가 보내는 요청을 가로채 정해 둔 응답을 돌려준다."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test-key")
+    requests = []
+
+    def set_reply(reply):
+        def handler(request):
+            requests.append(request)
+            return reply
+
+        real = anthropic.AsyncAnthropic
+
+        def make(**options):
+            transport = httpx2.MockTransport(handler)
+            return real(http_client=httpx2.AsyncClient(transport=transport), **options)
+
+        monkeypatch.setattr(reasons.anthropic, "AsyncAnthropic", make)
+        return requests
+
+    return set_reply
+
+
+def test_request_goes_to_codyssey_once(claude):
+    requests = claude(httpx2.Response(200, json=claude_reply("[]")))
+    assert asyncio.run(reasons._generate("프롬프트")) == "[]"
+    assert len(requests) == 1
+    request = requests[0]
+    assert str(request.url) == "https://copa.codyssey.kr/v1/messages"
+    assert request.headers["x-api-key"] == "test-key"
+    assert request.headers["anthropic-version"] == "2023-06-01"
+    sent = json.loads(request.content)
+    assert sent["model"] == reasons.MODEL
+    assert sent["messages"] == [{"role": "user", "content": "프롬프트"}]
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        httpx2.Response(401, json={"type": "error", "error": {"type": "authentication_error", "message": "x"}}),
+        httpx2.Response(400, text="Bad Request"),
+        httpx2.Response(200, json=claude_reply('[{"id": "1"', stop_reason="max_tokens")),
+    ],
+)
+def test_claude_failure_keeps_places(claude, reply):
+    claude(reply)
+    body = ask()
+    assert len(body["items"]) == 2
+    assert body["notice"] == server.REASONS_FAILED

@@ -44,7 +44,7 @@ def options():
 
 
 @app.get("/api/recommend")
-def recommend(region: str = "", type: str = "", tone: str = ""):
+async def recommend(region: str = "", type: str = "", tone: str = ""):
     valid_region = region.isascii() and region.isdigit()
     if not valid_region or type not in places.PLACE_TYPES or tone not in reasons.TONES:
         return JSONResponse({"items": [], "error": BAD_REQUEST}, status_code=400)
@@ -59,7 +59,7 @@ def recommend(region: str = "", type: str = "", tone: str = ""):
 
     # 화면과 LLM에 같은 목록을 쓴다. LLM이 실패해도 목록은 남긴다.
     try:
-        written = reasons.fetch_reasons(found, places.PLACE_TYPES[type], tone)
+        written = await reasons.fetch_reasons(found, places.PLACE_TYPES[type], tone)
     except reasons.ReasonsError as exc:
         log.error("추천 이유 호출 실패: %s", exc)
         written = {}

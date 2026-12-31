@@ -3,7 +3,7 @@
 지역과 장소 종류를 고르면, 가 볼 만한 곳을 이유와 함께 알려 주는 여행지 추천 웹 서비스입니다.
 
 - 배포 주소: 배포 후 적을 예정
-- LLM 모델: `gemini-3.5-flash-lite` (Google Gemini API)
+- LLM 모델: `claude-haiku-4` (Anthropic Claude, Codyssey가 제공하는 Anthropic 방식 API로 호출)
 - 장소 데이터: [한국관광공사 국문 관광정보 서비스](https://www.data.go.kr/data/15101578/openapi.do) (TourAPI)
 
 ## 사용 방법
@@ -20,7 +20,7 @@
 | 이름 | 용도 |
 |---|---|
 | `TOUR_API_KEY` | 공공데이터포털에서 발급한 TourAPI 인증키 |
-| `GEMINI_API_KEY` | Google AI Studio에서 발급한 Gemini API 키 |
+| `ANTHROPIC_API_KEY` | Codyssey에서 받은 Anthropic 방식 API 키 (Claude 호출용) |
 
 ## 내 컴퓨터에서 실행
 
@@ -43,7 +43,7 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 | `frontend/` | 화면. 같은 주소의 `/api/` 경로만 호출 |
 | `app.py` | 서버 시작 파일과 `/api/` 경로 |
 | `core/places.py` | TourAPI 호출 |
-| `core/reasons.py` | Gemini 호출과 말투 정의 |
+| `core/reasons.py` | Claude 호출과 말투 정의 |
 | `prompts/reason.txt` | 추천 이유 프롬프트 |
 | [기획서.md](기획서.md) | 서비스 기획 |
 | [제작검증기록.md](제작검증기록.md) | 제작 과정과 확인 기록 |
