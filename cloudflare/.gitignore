@@ -1,4 +1,4 @@
-# 배포할 때 deploy.sh 가 저장소 루트에서 복사해 오는 서버 코드
+# 배포할 때 build.sh 가 저장소 루트에서 복사해 오는 서버 코드
 src/app.py
 src/core/
 src/prompts/
