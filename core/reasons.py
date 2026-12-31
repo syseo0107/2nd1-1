@@ -90,6 +90,8 @@ async def _generate(prompt: str) -> str:
 ITEM = re.compile(r'\{\s*"id"\s*:\s*"?([^",}\s]+)"?\s*,\s*"reason"\s*:\s*"(.*?)"\s*\}', re.DOTALL)
 # 로그에 남기는 답변 길이. 원인을 찾을 만큼만 남긴다.
 LOG_HEAD = 300
+# 빠진 장소가 있을 때는 답변 전체를 봐야 하므로 더 길게 남긴다. 답변에는 장소 번호와 추천 이유만 있다.
+LOG_WHOLE = 1500
 
 
 def parse_answer(text: str) -> list:
@@ -154,4 +156,9 @@ async def fetch_reasons(
         reason = answer.get("reason")
         if place_id in known and isinstance(reason, str) and reason.strip():
             reasons[place_id] = reason.strip()
+
+    missing = [place["id"] for place in places if place["id"] not in reasons]
+    if missing:
+        # 답은 읽었는데 추천 이유가 빠진 장소가 있다. 왜 빠졌는지 볼 수 있게 답변을 남긴다.
+        log.warning("추천 이유가 빠진 장소 %d곳 (id %s). 답변: %r", len(missing), ", ".join(missing), text[:LOG_WHOLE])
     return reasons
