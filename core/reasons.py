@@ -41,9 +41,10 @@ class ReasonsError(Exception):
 def build_prompt(places: list[dict], type_name: str, tone: str, stations: dict | None = None) -> str:
     """stations: {장소 id: {name, distance}}. 가까운 지하철역을 받은 장소에만 역 정보를 붙인다."""
     # LLM에는 이유를 쓰는 데 필요한 값만 보낸다.
+    # id는 장소 데이터 API의 긴 번호 대신 1부터 매긴 순번을 보낸다. 긴 번호는 LLM이 옮겨 적다가 틀린 적이 있다.
     listed = []
-    for p in places:
-        item = {"id": p["id"], "name": p["name"], "address": p["address"], "type": type_name}
+    for number, p in enumerate(places, start=1):
+        item = {"id": str(number), "name": p["name"], "address": p["address"], "type": type_name}
         station = (stations or {}).get(p["id"])
         if station:
             item["station"] = station["name"]
@@ -147,18 +148,19 @@ async def fetch_reasons(
         # 답은 왔는데 읽지 못했다. 원인을 찾을 수 있게 답변 앞부분을 함께 남긴다.
         raise ReasonsError(f"{type(exc).__name__}. 답변 앞부분: {text[:LOG_HEAD]!r}") from None
 
-    known = {place["id"] for place in places}
+    # 답의 id는 build_prompt 에서 보낸 순번이다. 순번을 장소 번호로 되돌린다. 목록에 없는 순번은 버린다.
+    by_number = {str(number): place["id"] for number, place in enumerate(places, start=1)}
     reasons = {}
     for answer in answers:
         if not isinstance(answer, dict):
             continue
-        place_id = str(answer.get("id", "")).strip()
+        place_id = by_number.get(str(answer.get("id", "")).strip())
         reason = answer.get("reason")
-        if place_id in known and isinstance(reason, str) and reason.strip():
+        if place_id and isinstance(reason, str) and reason.strip():
             reasons[place_id] = reason.strip()
 
-    missing = [place["id"] for place in places if place["id"] not in reasons]
+    missing = [number for number, place_id in by_number.items() if place_id not in reasons]
     if missing:
         # 답은 읽었는데 추천 이유가 빠진 장소가 있다. 왜 빠졌는지 볼 수 있게 답변을 남긴다.
-        log.warning("추천 이유가 빠진 장소 %d곳 (id %s). 답변: %r", len(missing), ", ".join(missing), text[:LOG_WHOLE])
+        log.warning("추천 이유가 빠진 장소 %d곳 (순번 %s). 답변: %r", len(missing), ", ".join(missing), text[:LOG_WHOLE])
     return reasons

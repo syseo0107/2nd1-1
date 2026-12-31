@@ -11,8 +11,8 @@ from core import http, nearby, places, reasons
 client = TestClient(server.app)
 URL = "/api/recommend?region=11&type=12&tone=editor"
 FOUND = [
-    {"id": "1", "name": "가 공원", "address": "서울특별시 종로구", "image": None, "x": 126.97, "y": 37.57},
-    {"id": "2", "name": "나, 미술관", "address": "서울특별시 중구", "image": None, "x": None, "y": None},
+    {"id": "2611575", "name": "가 공원", "address": "서울특별시 종로구", "image": None, "x": 126.97, "y": 37.57},
+    {"id": "2761662", "name": "나, 미술관", "address": "서울특별시 중구", "image": None, "x": None, "y": None},
 ]
 STATION = {"documents": [{"place_name": "경복궁역 3호선", "distance": "412", "x": "126.97", "y": "37.57"}]}
 # LLM에 보낸 프롬프트. 역 정보가 추천 이유에 쓰이는지 확인한다.
@@ -70,7 +70,7 @@ def test_station_goes_to_llm(kakao):
     client.get(URL)
     assert len(prompts) == 1
     sent = json.loads(prompts[0].rsplit("장소 목록: ", 1)[1])
-    # 역을 받은 장소에만 역 이름과 거리가 붙는다. 좌표는 보내지 않는다.
+    # 역을 받은 장소에만 역 이름과 거리가 붙는다. 좌표는 보내지 않고, id는 순번으로 보낸다.
     assert sent[0] == {
         "id": "1",
         "name": "가 공원",

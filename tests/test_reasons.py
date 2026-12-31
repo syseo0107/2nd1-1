@@ -12,9 +12,10 @@ import app as server
 from core import places, reasons
 
 client = TestClient(server.app)
+# 장소 번호(id)는 장소 데이터 API가 주는 긴 숫자다. LLM에는 이 번호 대신 순번(1, 2)을 보낸다.
 FOUND = [
-    {"id": "1", "name": "가 공원", "address": "서울특별시 종로구", "image": None},
-    {"id": "2", "name": "나 미술관", "address": "서울특별시 중구", "image": None},
+    {"id": "2611575", "name": "가 공원", "address": "서울특별시 종로구", "image": None},
+    {"id": "2761662", "name": "나 미술관", "address": "서울특별시 중구", "image": None},
 ]
 
 
@@ -41,6 +42,17 @@ def ask(tone="editor"):
     response = client.get(f"/api/recommend?region=11&type=12&tone={tone}")
     assert response.status_code == 200
     return response.json()
+
+
+def test_place_number_is_sent_as_order(monkeypatch):
+    sent = json.loads(reasons.build_prompt(FOUND, "관광지", "editor").rsplit("장소 목록: ", 1)[1])
+    assert [item["id"] for item in sent] == ["1", "2"]
+    # 긴 장소 번호는 LLM에 보내지 않는다. 답에 긴 번호가 와도 순번이 아니므로 쓰지 않는다.
+    assert "2611575" not in json.dumps(sent) and "2761662" not in json.dumps(sent)
+    answer_with(monkeypatch, '[{"id": "1", "reason": "가 이유"}, {"id": "2611662", "reason": "나 이유"}]')
+    body = ask()
+    assert [item["reason"] for item in body["items"]] == ["가 이유", None]
+    assert body["notice"] == server.REASONS_FAILED
 
 
 def test_reasons_follow_place_id(monkeypatch):
