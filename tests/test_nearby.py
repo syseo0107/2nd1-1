@@ -15,6 +15,8 @@ FOUND = [
     {"id": "2", "name": "나, 미술관", "address": "서울특별시 중구", "image": None, "x": None, "y": None},
 ]
 STATION = {"documents": [{"place_name": "경복궁역 3호선", "distance": "412", "x": "126.97", "y": "37.57"}]}
+# LLM에 보낸 프롬프트. 역 정보가 추천 이유에 쓰이는지 확인한다.
+prompts = []
 
 
 @pytest.fixture
@@ -26,11 +28,13 @@ def kakao(monkeypatch):
         return FOUND
 
     async def written(prompt):
+        prompts.append(prompt)
         return '[{"id": "1", "reason": "가 이유"}, {"id": "2", "reason": "나 이유"}]'
 
     monkeypatch.setattr(places, "fetch_places", found)
     monkeypatch.setattr(reasons, "_generate", written)
     calls = []
+    prompts.clear()
 
     def set_reply(reply):
         async def fake_get(url, *, params=None, headers=None, timeout):
@@ -61,6 +65,23 @@ def test_station_is_added(kakao):
     assert calls[0]["params"]["category_group_code"] == "SW8"
 
 
+def test_station_goes_to_llm(kakao):
+    kakao((200, json.dumps(STATION, ensure_ascii=False)))
+    client.get(URL)
+    assert len(prompts) == 1
+    sent = json.loads(prompts[0].rsplit("장소 목록: ", 1)[1])
+    # 역을 받은 장소에만 역 이름과 거리가 붙는다. 좌표는 보내지 않는다.
+    assert sent[0] == {
+        "id": "1",
+        "name": "가 공원",
+        "address": "서울특별시 종로구",
+        "type": "관광지",
+        "station": "경복궁역 3호선",
+        "distance_m": 412,
+    }
+    assert sent[1] == {"id": "2", "name": "나, 미술관", "address": "서울특별시 중구", "type": "관광지"}
+
+
 def test_no_station_nearby(kakao):
     kakao((200, '{"documents": []}'))
     body = client.get(URL).json()
@@ -85,6 +106,8 @@ def test_kakao_failure_keeps_places_and_reasons(kakao, reply):
     assert [item["reason"] for item in body["items"]] == ["가 이유", "나 이유"]
     assert [item["station"] for item in body["items"]] == [None, None]
     assert "error" not in body and "notice" not in body
+    # 역 정보를 받지 못해도 추천 이유는 역 정보 없이 한 번 요청한다.
+    assert len(prompts) == 1 and '"station"' not in prompts[0].rsplit("장소 목록: ", 1)[1]
 
 
 def test_missing_key_keeps_places(kakao, monkeypatch):

@@ -34,12 +34,17 @@ class ReasonsError(Exception):
     """LLM에서 추천 이유를 받지 못했다."""
 
 
-def build_prompt(places: list[dict], type_name: str, tone: str) -> str:
+def build_prompt(places: list[dict], type_name: str, tone: str, stations: dict | None = None) -> str:
+    """stations: {장소 id: {name, distance}}. 가까운 지하철역을 받은 장소에만 역 정보를 붙인다."""
     # LLM에는 이유를 쓰는 데 필요한 값만 보낸다.
-    listed = [
-        {"id": p["id"], "name": p["name"], "address": p["address"], "type": type_name}
-        for p in places
-    ]
+    listed = []
+    for p in places:
+        item = {"id": p["id"], "name": p["name"], "address": p["address"], "type": type_name}
+        station = (stations or {}).get(p["id"])
+        if station:
+            item["station"] = station["name"]
+            item["distance_m"] = station["distance"]
+        listed.append(item)
     template = PROMPT_FILE.read_text(encoding="utf-8")
     return template.replace("{tone}", TONES[tone]["guide"]).replace(
         "{places}", json.dumps(listed, ensure_ascii=False)
@@ -85,10 +90,12 @@ def parse_answer(text: str) -> list:
     return json.loads(text[start : end + 1])
 
 
-async def fetch_reasons(places: list[dict], type_name: str, tone: str) -> dict[str, str]:
+async def fetch_reasons(
+    places: list[dict], type_name: str, tone: str, stations: dict | None = None
+) -> dict[str, str]:
     """{장소 id: 추천 이유}. 목록에 없는 id와 빈 문장은 버린다."""
     try:
-        answers = parse_answer(await _generate(build_prompt(places, type_name, tone)))
+        answers = parse_answer(await _generate(build_prompt(places, type_name, tone, stations)))
     except ReasonsError:
         raise
     except Exception as exc:

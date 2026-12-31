@@ -8,7 +8,8 @@ from urllib.parse import quote
 from . import http
 
 SEARCH_URL = "https://dapi.kakao.com/v2/local/search/category.json"
-TIMEOUT_SECONDS = 5
+# 추천 이유를 쓰기 전에 먼저 부르므로 오래 기다리지 않는다. 늦으면 역 정보 없이 진행한다.
+TIMEOUT_SECONDS = 3
 
 # 카카오 카테고리 그룹 코드: 지하철역
 SUBWAY = "SW8"
