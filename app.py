@@ -64,11 +64,28 @@ def recommend(region: str = "", type: str = "", tone: str = ""):
         log.error("추천 이유 호출 실패: %s", exc)
         written = {}
 
-    result = {"items": [{**place, "reason": written.get(place["id"])} for place in found]}
+    # 화면에는 장소 번호(id)를 빼고 보낸다. 번호는 장소와 추천 이유를 잇는 데만 쓴다.
+    items = [
+        {
+            "name": place["name"],
+            "address": place["address"],
+            "image": place["image"],
+            "reason": written.get(place["id"]),
+        }
+        for place in found
+    ]
+    result = {"items": items}
     if len(written) < len(found):
         result["notice"] = REASONS_FAILED
     return result
 
 
+@app.get("/api/{rest:path}")
+def unknown_api(rest: str):
+    """없는 /api/ 주소는 화면 대신 JSON으로 알린다."""
+    return JSONResponse({"error": "없는 API 주소입니다."}, status_code=404)
+
+
 # /api/ 경로가 먼저 처리되고, 나머지 주소는 frontend/ 의 파일을 돌려준다.
-app.frontend("/", directory=BASE_DIR / "frontend", fallback=None)
+# 없는 주소는 frontend/404.html 을 404 상태로 돌려준다.
+app.frontend("/", directory=BASE_DIR / "frontend", fallback="404.html")

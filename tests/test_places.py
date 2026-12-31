@@ -51,6 +51,7 @@ def test_success_is_cut_to_limit(tour, monkeypatch):
     assert len(body["items"]) == places.MAX_PLACES
     assert body["items"][0]["name"] == "장소1"
     assert body["items"][0]["image"].startswith("https://")
+    assert "id" not in body["items"][0]
     params = calls[0][1]
     assert params["serviceKey"] == "abc+def=="
     assert (params["lDongRegnCd"], params["contentTypeId"]) == ("11", "12")
@@ -69,6 +70,11 @@ def test_no_result(tour):
     [
         httpx.ConnectTimeout("serviceKey=secret"),
         httpx.Response(401, text="Unauthorized"),
+        # 등록되지 않은 키로 실제 호출했을 때 받은 모양 (HTTP 403)
+        httpx.Response(
+            403,
+            json={"OpenAPI_ServiceResponse": {"cmmMsgHeader": {"errMsg": "SERVICE_KEY_IS_NOT_REGISTERED_ERROR"}}},
+        ),
         httpx.Response(200, text="<OpenAPI_ServiceResponse>SERVICE_KEY_IS_NOT_REGISTERED_ERROR"),
         httpx.Response(200, json={"resultCode": "10", "resultMsg": "INVALID_REQUEST_PARAMETER_ERROR"}),
         httpx.Response(200, json={"response": {"header": {"resultCode": "22"}, "body": {}}}),
@@ -98,3 +104,16 @@ def test_bad_condition():
     assert client.get("/api/recommend?region=abc&type=12&tone=editor").status_code == 400
     assert client.get("/api/recommend?region=11&type=99&tone=editor").status_code == 400
     assert client.get("/api/recommend?region=11&type=12&tone=x").status_code == 400
+
+
+def test_unknown_addresses():
+    api = client.get("/api/nothing")
+    assert api.status_code == 404
+    assert api.headers["content-type"].startswith("application/json")
+
+    page = client.get("/nothing")
+    assert page.status_code == 404
+    assert "주소를 찾을 수 없습니다" in page.text
+
+    assert client.get("/about.html").status_code == 200
+    assert client.get("/api/ping").json() == {"status": "ok"}

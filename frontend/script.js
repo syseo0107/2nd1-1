@@ -4,6 +4,7 @@ const type = document.querySelector("#type");
 const tones = document.querySelector("#tones");
 const submit = document.querySelector("#submit");
 const message = document.querySelector("#message");
+const notice = document.querySelector("#notice");
 const list = document.querySelector("#list");
 
 const FAILED = "장소 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
@@ -55,6 +56,12 @@ function card(place) {
       ? element("p", "reason", place.reason)
       : element("p", "reason missing", "추천 이유를 불러오지 못했습니다."),
   );
+
+  const map = element("a", "map", "카카오맵에서 보기");
+  map.href = `https://map.kakao.com/link/search/${encodeURIComponent(place.name)}`;
+  map.target = "_blank";
+  map.rel = "noopener";
+  item.append(map);
   return item;
 }
 
@@ -98,6 +105,7 @@ async function search() {
 
   submit.disabled = true;
   list.replaceChildren();
+  notice.hidden = true;
   showMessage("불러오는 중입니다.");
   const data = await getJson(`/api/recommend?${query}`);
   submit.disabled = false;
@@ -107,8 +115,10 @@ async function search() {
   } else if (data.items.length === 0) {
     showMessage(`${condition}에 맞는 장소가 없습니다. 다른 조건을 선택해 보세요.`);
   } else {
-    const notice = data.notice ? `. ${data.notice}` : "";
-    showMessage(`${condition} ${data.items.length}곳${notice}`);
+    const warning = data.notice ? `. ${data.notice}` : "";
+    showMessage(`${condition} ${data.items.length}곳${warning}`);
+    // 추천 이유가 하나라도 있을 때만 AI가 썼다는 안내를 보여 준다.
+    notice.hidden = !data.items.some((place) => place.reason);
     list.replaceChildren(...data.items.map(card));
   }
 }
