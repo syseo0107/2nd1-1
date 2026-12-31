@@ -3,17 +3,24 @@
 지역과 장소 종류를 고르면, 가 볼 만한 곳을 이유와 함께 알려 주는 여행지 추천 웹 서비스입니다.
 
 - 배포 주소: https://2nd1-1.uxdbea.com
-- 배포 구조: 화면(`frontend/`)은 GitHub Pages가, 서버(`app.py`)는 Cloudflare Workers가 맡고, 둘 다 위 주소 하나에서 동작합니다. `/api/` 로 시작하는 요청만 서버로 갑니다.
-- 자동 배포: `main` 브랜치에 변경을 올리면 화면은 GitHub Actions가, 서버는 Cloudflare Workers Builds가 다시 배포합니다.
-- LLM 모델: `claude-haiku-4` (Anthropic Claude, Codyssey가 제공하는 Anthropic 방식 API로 호출)
-- 장소 데이터: [한국관광공사 국문 관광정보 서비스](https://www.data.go.kr/data/15101578/openapi.do) (TourAPI)
+- LLM 모델: `claude-haiku-4` (Anthropic Claude)
+
+## 서비스 소개
+
+여행지를 검색하면 장소 이름은 많이 나오지만, 왜 가 볼 만한지는 하나씩 눌러 읽어야 알 수 있습니다. 머물지도는 조건에 맞는 장소를 최대 6곳까지 한 화면에 모으고, 장소마다 추천 이유를 한 문장씩 붙여 보여 줍니다.
+
+- 장소 이름, 주소, 사진은 한국관광공사 TourAPI가 준 값을 그대로 씁니다.
+- 추천 이유는 LLM(Claude)이 장소 목록 전체를 한 번에 받아 씁니다. 말투는 "차분한 에디터"와 "신난 친구" 가운데 고릅니다.
+- 장소마다 가장 가까운 지하철역과 직선 거리를 카카오 로컬 API로 찾아 보여 주고, 카카오맵에서 위치를 열 수 있습니다.
+- 추천 이유나 지하철역을 받지 못해도 장소 목록은 그대로 보여 줍니다.
 
 ## 사용 방법
 
 1. 배포 주소로 접속합니다. 설치나 로그인은 필요 없습니다.
 2. 지역과 장소 종류를 고릅니다.
-3. 추천 이유 말투를 "차분한 에디터"와 "신난 친구" 중에서 고릅니다.
-4. "찾기"를 누르면 장소 최대 6곳과 추천 이유가 나옵니다.
+3. 추천 이유 말투를 "차분한 에디터"와 "신난 친구" 가운데 고릅니다.
+4. "찾기"를 누르면 장소 최대 6곳과 추천 이유, 가까운 지하철역이 나옵니다.
+5. "카카오맵에서 보기"를 누르면 장소 위치가 카카오맵 새 탭으로 열립니다.
 
 ## 환경변수
 
@@ -25,17 +32,36 @@
 | `ANTHROPIC_API_KEY` | Codyssey에서 받은 Anthropic 방식 API 키 (Claude 호출용) |
 | `KAKAO_REST_API_KEY` | 카카오 디벨로퍼스 앱의 REST API 키 (가까운 지하철역 찾기) |
 
+이 저장소의 배포에서는 Cloudflare Workers의 Variables and Secrets에 세 값을 Secret으로 등록했습니다. 서버 코드는 `os.getenv("이름")` 으로 읽습니다.
+
+## LLM 모델
+
+- 모델: `claude-haiku-4`
+- 호출: Anthropic 공식 Python 라이브러리(`anthropic`)로, Codyssey가 제공하는 Anthropic 방식 API 주소에 요청합니다. (`core/reasons.py`)
+- 프롬프트: `prompts/reason.txt`. 서버가 이 파일을 읽어 고른 말투와 장소 목록을 넣고, 장소 목록 전체를 한 번의 호출로 보냅니다.
+
+## 배포
+
+| 부분 | 배포 서비스 | 다시 배포되는 때 |
+|---|---|---|
+| 화면 (`frontend/`) | GitHub Pages | `main`에 `frontend/` 변경이 올라올 때. GitHub Actions(`.github/workflows/pages.yml`)가 배포합니다 |
+| 서버 (`app.py`, `core/`, `prompts/`) | Cloudflare Workers | `main`에 변경이 올라올 때. 저장소에 연결한 Cloudflare Workers Builds가 배포합니다 (설정은 `cloudflare/`) |
+
+화면과 서버는 `https://2nd1-1.uxdbea.com` 한 주소에서 동작합니다. 이 주소로 온 요청 가운데 `/api/` 로 시작하는 것만 Cloudflare Workers의 서버로 가고, 나머지는 GitHub Pages의 화면으로 갑니다.
+
+미션이 권장한 Vercel 대신 이 구성을 쓴 이유는 다음과 같습니다. 화면은 GitHub Pages로 배포하기로 했는데, GitHub Pages는 정적 파일만 제공해 Python 서버를 실행할 수 없습니다. 그래서 서버를 따로 두되 같은 주소에서 동작하도록, 도메인(uxdbea.com)을 관리하는 Cloudflare의 Workers에 서버를 올리고 `/api/*` 경로만 연결했습니다.
+
 ## 내 컴퓨터에서 실행
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env   # .env 를 열어 키 두 개를 채웁니다
+cp .env.example .env   # .env 를 열어 키 세 개를 채웁니다
 uvicorn app:app --reload
 ```
 
-http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{"status":"ok"}` 가 나오면 정상입니다.
+http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{"status":"ok"}` 가 나오면 정상입니다. 내 컴퓨터에서는 `app.py` 가 화면과 `/api/` 를 함께 제공합니다.
 
 테스트는 `pip install pytest` 후 `python -m pytest` 로 실행합니다. 외부 API를 부르지 않아 키가 없어도 됩니다.
 
@@ -45,16 +71,30 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 |---|---|
 | `frontend/` | 화면. 같은 주소의 `/api/` 경로만 호출 |
 | `app.py` | 서버 시작 파일과 `/api/` 경로 |
-| `core/places.py` | TourAPI 호출 |
-| `core/reasons.py` | Claude 호출과 말투 정의 |
+| `core/places.py` | TourAPI 호출 (장소 목록) |
+| `core/reasons.py` | Claude 호출과 말투 정의 (추천 이유) |
 | `core/nearby.py` | 카카오 로컬 API 호출 (가까운 지하철역) |
 | `core/http.py` | 외부 API 요청 공통 함수 |
 | `prompts/reason.txt` | 추천 이유 프롬프트 |
+| `cloudflare/` | Cloudflare Workers 배포 설정 |
+| `.github/workflows/pages.yml` | GitHub Pages 배포 설정 |
+| `tests/` | 자동 테스트 |
 | [기획서.md](기획서.md) | 서비스 기획 |
 | [제작검증기록.md](제작검증기록.md) | 제작 과정과 확인 기록 |
 
 | API 경로 | 응답 |
 |---|---|
-| `/api/ping` | 서버 상태 |
+| `/api/ping` | 서버 상태 `{"status":"ok"}` |
 | `/api/options` | 지역, 장소 종류, 말투 목록 |
-| `/api/recommend?region=&type=&tone=` | 장소 목록과 추천 이유 |
+| `/api/recommend?region=&type=&tone=` | 장소 목록 `items` (이름, 주소, 사진, 추천 이유, 가까운 지하철역, 카카오맵 주소). 추천 이유를 받지 못하면 `notice`, 장소를 받지 못하면 `error` 가 함께 옵니다 |
+
+## 설계 문서
+
+- [기획서.md](기획서.md)
+- 화면설계서 (Figma): https://www.figma.com/design/m9po9q33Eda4gkxMwgiSnr
+- IA와 운영정책 (구글 시트): https://docs.google.com/spreadsheets/d/13biPh_XRcIbumgPbfxx39mnB4f_Yf1l1BUQEBy2BXoA/edit
+
+## 데이터 출처
+
+- 장소 정보와 사진: [한국관광공사 국문 관광정보 서비스](https://www.data.go.kr/data/15101578/openapi.do) (TourAPI)
+- 가까운 지하철역: 카카오 로컬 API
