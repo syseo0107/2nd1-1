@@ -1,0 +1,10 @@
+# API 키가 들어가는 로컬 설정 파일. 저장소에 올리지 않는다.
+.env
+.env.*
+!.env.example
+
+.venv/
+__pycache__/
+.pytest_cache/
+.vercel/
+.DS_Store
