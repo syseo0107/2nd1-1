@@ -22,6 +22,13 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="stylesheet" href="/style.css">
+  <!-- 조건이 담긴 주소로 열면 곧바로 결과 자리가 들어선다. 그때 맨 아래 출처 줄이 밀려 보이지 않게,
+       첫 그림부터 그 줄을 감춰 둔다. 자리가 잡히면 script.js 가 다시 보인다. -->
+  <script>
+    if (/[?&]region=\d/.test(location.search) && /[?&]type=\d/.test(location.search)) {
+      document.documentElement.classList.add("opening");
+    }
+  </script>
 </head>
 <body>
   <main>

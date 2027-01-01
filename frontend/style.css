@@ -224,6 +224,11 @@ footer {
   font-size: 0.875rem;
 }
 
+/* 조건이 담긴 주소로 열었을 때, 결과 자리가 잡히기 전까지 출처 줄을 그리지 않는다(index.html, script.js). */
+.opening footer {
+  visibility: hidden;
+}
+
 fieldset {
   display: flex;
   gap: 16px;

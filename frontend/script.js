@@ -1,3 +1,4 @@
+const root = document.documentElement;
 const form = document.querySelector("#form");
 const layout = document.querySelector(".layout");
 const regionName = document.querySelector(".field-name");
@@ -292,6 +293,7 @@ function clearResult() {
   again.hidden = true;
   showMessage(idle);
   document.title = TITLE;
+  root.classList.remove("opening");
 }
 
 // 기다리는 모습. 찾기를 잠그고, 안내와 함께 AI 안내와 장소 카드가 놓일 자리를 보여 준다.
@@ -397,6 +399,7 @@ async function search({ record = true, reuse = false } = {}) {
 
   submit.disabled = false;
   list.removeAttribute("aria-busy");
+  root.classList.remove("opening"); // 결과 자리가 잡혔으니 감춰 둔 출처 줄을 다시 보인다.
   if (data.error) {
     list.replaceChildren();
     showNotice(false);
