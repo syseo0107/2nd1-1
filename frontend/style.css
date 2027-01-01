@@ -10,6 +10,9 @@ body {
   color: var(--ink);
   font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   line-height: 1.6;
+  /* 한글은 낱말 가운데서 끊지 않는다. 띄어쓰기 없는 긴 글자열만 칸 안에서 끊어 화면 밖으로 나가지 않게 한다. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 main {
@@ -44,6 +47,14 @@ a {
 .top a,
 .map {
   font-size: 0.875rem;
+}
+
+/* 누르는 자리의 높이를 44px로 둔다. 위아래 여백을 빼서 머리말의 높이는 그대로 둔다. */
+.top a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -11px 0;
 }
 
 .intro {
@@ -122,6 +133,12 @@ select:disabled {
   cursor: default;
 }
 
+#submit:disabled {
+  border-color: #9a9890;
+  background: #9a9890;
+  opacity: 1;
+}
+
 .retry {
   display: block;
   margin: 8px 0;
@@ -137,6 +154,34 @@ select:disabled {
   margin: 0 0 8px;
 }
 
+/* 기다리는 동안 글 앞에 도는 고리를 붙인다. */
+#message.busy::before {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 8px;
+  border: 2px solid var(--ink);
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.1em;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 결과를 본 뒤 조건을 바꿨을 때의 안내 */
+.changed {
+  display: block;
+  margin-top: 4px;
+  padding-left: 8px;
+  border-left: 3px solid var(--sage);
+}
+
 #list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
@@ -144,6 +189,10 @@ select:disabled {
   margin: 16px 0 0;
   padding: 0;
   list-style: none;
+}
+
+.card {
+  min-width: 0;
 }
 
 /* 사진은 자르지 않고 4:3 칸 안에 전체를 보여 준다 (운영정책 P-10). */
@@ -175,15 +224,6 @@ footer {
   font-size: 0.875rem;
 }
 
-@media (max-width: 480px) {
-  .row > label,
-  .row select,
-  .row > button,
-  #map-toggle {
-    width: 100%;
-  }
-}
-
 fieldset {
   display: flex;
   gap: 16px;
@@ -192,8 +232,13 @@ fieldset {
   border: 0;
 }
 
+/* label 의 이름과 칸 사이 간격(4px)과 같게 둔다. */
 legend {
-  padding: 0;
+  padding: 0 0 4px;
+}
+
+fieldset:disabled .tone {
+  opacity: 0.5;
 }
 
 .tone {
@@ -225,6 +270,62 @@ legend {
 .map {
   display: inline-block;
   padding: 12px 0;
+}
+
+/* 새 창으로 열린다는 표시 */
+a.map::after {
+  content: "↗";
+  display: inline-block;
+  margin-left: 4px;
+}
+
+/* 기다리는 동안 장소 카드가 놓일 자리 */
+.waiting {
+  animation: wait 1.4s ease-in-out infinite;
+}
+
+.waiting .map {
+  margin: 0;
+}
+
+/* 추천 이유는 좁은 화면에서 두 줄, 지도 옆의 좁은 카드에서 세 줄쯤 된다. 자리도 그만큼 잡는다. */
+.waiting .reason .bar:nth-of-type(2),
+.waiting .reason br:nth-of-type(1) {
+  display: none;
+}
+
+/* 기다리는 동안 AI 안내가 들어갈 자리. 글은 숨기고(읽어 주지도 않는다) 줄마다 막대를 보여 준다. */
+#notice.holding {
+  position: relative;
+  visibility: hidden;
+}
+
+#notice.holding::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  visibility: visible;
+  background: repeating-linear-gradient(transparent 0 0.45em, #e4dfd3 0.45em 1.15em, transparent 1.15em 1.6em);
+  animation: wait 1.4s ease-in-out infinite;
+}
+
+.bar {
+  display: inline-block;
+  max-width: 100%;
+  height: 0.7em;
+  border-radius: 3px;
+  background: #e4dfd3;
+  vertical-align: middle;
+}
+
+@keyframes wait {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+#again {
+  margin: 32px 0 0;
 }
 
 /* 지역 고르기. 지역 목록(단추)과 지도는 같은 선택을 보여 준다. */
@@ -266,6 +367,13 @@ legend {
   white-space: nowrap;
 }
 
+/* 지역 목록을 받기 전의 자리 표시. 누를 수 없다. */
+.chip.ghost span {
+  border-color: #b8b5ac;
+  background: transparent;
+  color: #8a877d;
+}
+
 .chip.hot span {
   background: #dfe5d8;
 }
@@ -305,10 +413,12 @@ legend {
   transform: translateY(1px) rotate(225deg);
 }
 
+/* 지도를 그리기 전에도 자리를 잡아 둔다. --ratio 는 지도의 가로/세로 비율이다(script.js). */
 #map-canvas {
   position: relative;
   display: none;
   width: min(100%, 340px);
+  aspect-ratio: var(--ratio, 0.565);
   margin-top: 12px;
 }
 
@@ -399,12 +509,88 @@ html {
   html {
     scroll-behavior: auto;
   }
+
+  .waiting,
+  #notice.holding::before,
+  #message.busy::before {
+    animation: none;
+  }
+}
+
+/* 고대비(강제 색) 모드에서는 배경색이 지워진다. 고른 지역과 기다리는 자리를 시스템 색으로 표시한다. */
+@media (forced-colors: active) {
+  .chip input:checked + span,
+  .pin[aria-pressed="true"] {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* 기다리는 자리: 사진 칸은 테두리로, 글줄과 도는 고리는 시스템 색으로 그린다. */
+  .waiting .photo {
+    box-sizing: border-box;
+    border: 1px solid;
+  }
+
+  .bar {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+
+  #notice.holding::before {
+    forced-color-adjust: none;
+    background: repeating-linear-gradient(transparent 0 0.45em, GrayText 0.45em 1.15em, transparent 1.15em 1.6em);
+  }
+
+  #message.busy::before {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    border-right-color: transparent;
+  }
+}
+
+/* 좁은 화면: 조건을 한 줄에 하나씩 놓고 찾기 단추를 화면 아래에 붙인다.
+   단추는 조건 영역(form) 안에서만 붙어 있고, 조건 영역이 지나가면 함께 올라간다. */
+@media (max-width: 719px) {
+  .row {
+    display: contents;
+  }
+
+  .row > label,
+  #tones {
+    margin: 0 0 16px;
+  }
+
+  .row select,
+  #map-toggle {
+    width: 100%;
+  }
+
+  #submit {
+    position: sticky;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    z-index: 1;
+    display: block;
+    width: 100%;
+    margin: 0 0 16px;
+    box-shadow: 0 0 0 12px var(--paper); /* 아래로 지나가는 글이 단추 둘레로 비치지 않게 바탕색으로 덮는다. */
+  }
+
+  /* 지도를 펼 때 지도 아래쪽(제주)이 붙어 있는 찾기 단추에 가리지 않게, 단추가 차지하는 높이만큼 띄운다. */
+  #map-canvas {
+    scroll-margin-bottom: 76px;
+  }
 }
 
 /* 화면을 옮길 때 가장자리에 붙지 않게 둔다. */
 .field-name,
 #message {
   scroll-margin-top: 16px;
+}
+
+#message {
+  scroll-margin-bottom: 16px;
 }
 
 #submit {
@@ -416,7 +602,7 @@ html {
   .layout {
     display: grid;
     grid-template-columns: clamp(280px, 33%, 320px) minmax(0, 1fr);
-    grid-template-rows: repeat(5, auto) 1fr; /* 마지막 줄(장소 목록)이 남는 높이를 가져간다. */
+    grid-template-rows: repeat(5, auto) 1fr auto; /* 여섯째 줄(장소 목록)이 남는 높이를 가져간다. */
     column-gap: 32px;
     align-items: start;
   }
@@ -450,7 +636,6 @@ html {
 
   #region-list {
     grid-area: 2 / 2;
-    min-height: 96px; /* 지역 목록을 받기 전에도 두 줄 자리를 잡아 둔다. */
   }
 
   .row {
@@ -465,8 +650,22 @@ html {
     grid-area: 5 / 2;
   }
 
+  /* 지도 옆에는 카드를 늘 두 장씩 놓는다. 폭에 맞춰 장 수를 정하면 720~843px에서 한 장씩 놓여 목록이 길어진다. */
   #list {
     grid-area: 6 / 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  #again {
+    grid-area: 7 / 2;
+  }
+
+  .waiting .reason .bar:nth-of-type(2) {
+    display: inline-block;
+  }
+
+  .waiting .reason br:nth-of-type(1) {
+    display: inline;
   }
 
   /* 지도 자료를 받지 못했을 때는 한 단으로 둔다. */

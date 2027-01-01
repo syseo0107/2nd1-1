@@ -38,13 +38,36 @@
           <button type="button" id="map-toggle" class="plain" aria-expanded="false" aria-controls="map-canvas">지도에서 고르기</button>
           <div id="map-canvas" role="group" aria-label="지도에서 지역 고르기"></div>
         </div>
-        <div id="region-list" role="radiogroup" aria-labelledby="region-label"></div>
+        <div id="region-list" role="radiogroup" aria-labelledby="region-label">
+          <!-- 지역 목록을 받기 전에 자리를 잡아 두는 표시. 받으면 서버가 준 목록으로 바꾼다(script.js). -->
+          <span class="chip ghost" aria-hidden="true"><span>서울</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>전남광주</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>부산</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>대구</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>인천</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>대전</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>울산</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>경기</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>충북</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>충남</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>경북</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>경남</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>제주</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>강원</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>전북</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>세종</span></span>
+        </div>
         <div class="row">
+          <!-- 장소 종류와 말투도 자리를 잡아 두는 값이다. 받으면 서버가 준 목록으로 바꾼다. -->
           <label>장소 종류
-            <select id="type" required disabled></select>
+            <select id="type" required disabled>
+              <option value="12">관광지</option>
+            </select>
           </label>
-          <fieldset id="tones">
+          <fieldset id="tones" disabled>
             <legend>추천 이유 말투</legend>
+            <label class="tone"><input type="radio" name="tone" value="editor" checked>차분한 에디터</label>
+            <label class="tone"><input type="radio" name="tone" value="friend">신난 친구</label>
           </fieldset>
           <button id="submit" disabled>찾기</button>
         </div>
@@ -53,6 +76,7 @@
       <p id="message" role="status"></p>
       <p id="notice" hidden>추천 이유는 AI가 장소 이름, 주소, 가까운 지하철역을 보고 썼어요. 가기 전에 운영 여부를 확인하세요.</p>
       <ul id="list"></ul>
+      <p id="again" hidden><button type="button" class="plain">조건 바꿔 다시 찾기</button></p>
     </div>
   </main>
   <footer>장소 정보와 사진: 한국관광공사 TourAPI · 가까운 지하철역: 카카오 로컬 API · 지도의 시도 경계: 통계청 SGIS (가공 vuski/admdongkor)</footer>
