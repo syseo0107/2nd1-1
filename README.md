@@ -19,8 +19,10 @@
 1. 배포 주소로 접속합니다. 설치나 로그인은 필요 없습니다.
 2. 지역과 장소 종류를 고릅니다. 지역은 지역 목록의 버튼을 누르거나 지도에서 지역을 눌러 고릅니다. 어느 쪽에서 골라도 목록과 지도에 같은 지역이 표시됩니다. 좁은 화면에서는 "지도에서 고르기"를 눌러 지도를 폅니다.
 3. 추천 이유 말투를 "차분한 에디터"와 "신난 친구" 가운데 고릅니다.
-4. "찾기"를 누르면 장소 최대 6곳과 추천 이유, 가까운 지하철역이 나옵니다.
+4. "찾기"를 누르면 장소 최대 6곳과 추천 이유, 가까운 지하철역이 나옵니다. 좁은 화면에서는 "찾기"가 화면 아래에 붙어 있습니다.
 5. "카카오맵에서 보기"를 누르면 장소 위치가 카카오맵 새 탭으로 열립니다.
+6. 목록 끝의 "조건 바꿔 다시 찾기"를 누르면 조건으로 돌아갑니다. 조건을 바꾼 뒤 "찾기"를 다시 누릅니다.
+7. 찾은 조건은 주소에 담깁니다(예: `/?region=11&type=12&tone=editor`). 이 주소를 보내면 받은 사람도 같은 조건의 결과를 봅니다. 뒤로 가기와 새로 고침에서도 같은 결과가 나옵니다.
 
 ## 환경변수
 
@@ -40,6 +42,7 @@
 - 호출: Anthropic 공식 Python 라이브러리(`anthropic`)로, Codyssey가 제공하는 Anthropic 방식 API 주소에 요청합니다. (`core/reasons.py`)
 - 프롬프트: `prompts/reason.txt`. 서버가 이 파일을 읽어 고른 말투와 장소 목록(가까운 지하철역 포함)을 넣고, 장소 목록 전체를 한 번의 호출로 보냅니다.
 - LLM 답이 JSON 규칙에 어긋나면 장소별로 다시 골라 읽고, 그래도 읽지 못하면 장소 목록만 보여 줍니다.
+- 가나나 한자가 섞인 문장은 쓰지 않습니다. 그 장소는 추천 이유 없이 보여 줍니다.
 
 ## 배포
 
@@ -76,6 +79,7 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 |---|---|
 | `frontend/` | 화면. 같은 주소의 `/api/` 경로만 호출 |
 | `frontend/map.js` | 지역을 고르는 지도의 시도 경계 그림(SVG 경로). `tools/build_map.py` 가 만든 파일 |
+| `frontend/og.png`, `frontend/favicon.*`, `frontend/apple-touch-icon.png` | 주소를 보냈을 때 보이는 그림과 아이콘 |
 | `app.py` | 서버 시작 파일과 `/api/` 경로 |
 | `core/places.py` | TourAPI 호출 (장소 목록) |
 | `core/reasons.py` | Claude 호출과 말투 정의 (추천 이유) |
@@ -92,7 +96,7 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 | API 경로 | 응답 |
 |---|---|
 | `/api/ping` | 서버 상태 `{"status":"ok"}` |
-| `/api/options` | 지역, 장소 종류, 말투 목록 |
+| `/api/options` | 지역, 장소 종류, 말투 목록. 시도 목록 호출이 실패하면 서버가 받아 둔 목록과 그 사실을 알리는 `notice` 를 줍니다 |
 | `/api/recommend?region=&type=&tone=` | 장소 목록 `items` (이름, 주소, 사진, 추천 이유, 가까운 지하철역, 카카오맵 주소). 추천 이유를 받지 못하면 `notice`, 장소를 받지 못하면 `error` 가 함께 옵니다 |
 
 ## 설계 문서
@@ -105,4 +109,4 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 
 - 장소 정보와 사진: [한국관광공사 국문 관광정보 서비스](https://www.data.go.kr/data/15101578/openapi.do) (TourAPI)
 - 가까운 지하철역: 카카오 로컬 API
-- 지도의 시도 경계: 본 데이터는 통계청 통계지리정보서비스(SGIS, https://sgis.kostat.go.kr)에서 공공누리 제1유형으로 개방한 행정동 경계를 가공한 것이며(가공: vuski/admdongkor, https://github.com/vuski/admdongkor), CC BY 4.0으로 배포됩니다. 이 저장소는 그 자료(ver20261001)를 시도 단위로 합치고 작은 섬을 빼고 선을 단순하게 줄여 `frontend/map.js` 로 만들었습니다.
+- 지도의 시도 경계: 본 데이터는 통계청 통계지리정보서비스(SGIS, https://sgis.kostat.go.kr)에서 공공누리 제1유형으로 개방한 행정동 경계를 가공한 것이며(가공: vuski/admdongkor, https://github.com/vuski/admdongkor), CC BY 4.0으로 배포됩니다. 이 저장소는 그 자료(ver20261001)를 시도 단위로 합치고 작은 섬을 빼고 선을 단순하게 줄여 `frontend/map.js` 로 만들었습니다. 링크 미리보기 그림(`frontend/og.png`)의 지도도 같은 그림입니다.
