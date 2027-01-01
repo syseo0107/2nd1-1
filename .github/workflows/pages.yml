@@ -24,6 +24,23 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # 브라우저는 스크립트와 스타일 파일을 한 번 받으면 4시간 동안 다시 받지 않는다
+      # (Cloudflare의 브라우저 캐시 설정). HTML은 10분이다. 파일 이름이 그대로면 새 HTML에
+      # 옛 스크립트가 붙는다. 그래서 파일 이름에 내용에서 뽑은 값을 넣어, 내용이 바뀌면 이름도 바뀌게 한다.
+      - name: 스크립트와 스타일 파일 이름에 내용에서 뽑은 값을 넣기
+        run: |
+          cd frontend
+          for file in style.css map.js script.js; do
+            hash=$(sha256sum "$file" | cut -c1-10)
+            name="${file%.*}.$hash.${file##*.}"
+            mv "$file" "$name"
+            sed -i "s|=\"/$file\"|=\"/$name\"|g" *.html
+          done
+          # HTML이 가리키는 스크립트와 스타일 파일이 모두 있는지 본다. 하나라도 없으면 배포하지 않는다.
+          for path in $(grep -ohE '(src|href)="/[^"]+\.(js|css)"' *.html | cut -d'"' -f2 | sort -u); do
+            test -f ".$path" || { echo "HTML이 가리키는 파일이 없습니다: $path" >&2; exit 1; }
+          done
+
       - name: frontend 폴더를 gh-pages 브랜치로 보내기
         env:
           GITHUB_TOKEN: ${{ github.token }}
