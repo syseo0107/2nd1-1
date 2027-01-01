@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>머물지도</title>
+  <meta name="description" content="지역과 장소 종류를 고르면, 가 볼 만한 곳을 이유와 함께 알려 주는 여행지 추천 서비스">
+  <meta name="theme-color" content="#f4f1ea">
+  <link rel="canonical" href="https://2nd1-1.uxdbea.com/">
+  <!-- 링크를 메신저로 보냈을 때 제목, 설명, 그림이 보이게 한다. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="머물지도">
+  <meta property="og:title" content="머물지도">
+  <meta property="og:description" content="지역과 장소 종류를 고르면, 가 볼 만한 곳을 이유와 함께 알려 드려요.">
+  <meta property="og:url" content="https://2nd1-1.uxdbea.com/">
+  <meta property="og:image" content="https://2nd1-1.uxdbea.com/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="ko_KR">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.ico" sizes="32x32">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="stylesheet" href="/style.9b0f47911c.css">
+  <!-- 조건이 담긴 주소로 열면 곧바로 결과 자리가 들어선다. 그때 맨 아래 출처 줄이 밀려 보이지 않게,
+       첫 그림부터 그 줄을 감춰 둔다. 자리가 잡히면 script.js 가 다시 보인다. -->
+  <script>
+    if (/[?&]region=\d/.test(location.search) && /[?&]type=\d/.test(location.search)) {
+      document.documentElement.classList.add("opening");
+    }
+  </script>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <h1>머물지도</h1>
+      <a href="/about.html">이용 안내</a>
+    </header>
+    <p class="intro">지역과 장소 종류를 고르면, 가 볼 만한 곳을 이유와 함께 알려 드려요.</p>
+
+    <div class="layout">
+      <form id="form">
+        <p class="field-name"><span id="region-label">지역</span> <strong id="picked"></strong></p>
+        <div id="map-box">
+          <button type="button" id="map-toggle" class="plain" aria-expanded="false" aria-controls="map-canvas">지도에서 고르기</button>
+          <div id="map-canvas" role="group" aria-label="지도에서 지역 고르기"></div>
+        </div>
+        <div id="region-list" role="radiogroup" aria-labelledby="region-label">
+          <!-- 지역 목록을 받기 전에 자리를 잡아 두는 표시. 받으면 서버가 준 목록으로 바꾼다(script.js). -->
+          <span class="chip ghost" aria-hidden="true"><span>서울</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>전남광주</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>부산</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>대구</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>인천</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>대전</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>울산</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>경기</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>충북</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>충남</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>경북</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>경남</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>제주</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>강원</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>전북</span></span>
+          <span class="chip ghost" aria-hidden="true"><span>세종</span></span>
+        </div>
+        <div class="row">
+          <!-- 장소 종류와 말투도 자리를 잡아 두는 값이다. 받으면 서버가 준 목록으로 바꾼다. -->
+          <label>장소 종류
+            <select id="type" required disabled>
+              <option value="12">관광지</option>
+            </select>
+          </label>
+          <fieldset id="tones" disabled>
+            <legend>추천 이유 말투</legend>
+            <label class="tone"><input type="radio" name="tone" value="editor" checked>차분한 에디터</label>
+            <label class="tone"><input type="radio" name="tone" value="friend">신난 친구</label>
+          </fieldset>
+          <button id="submit" disabled>찾기</button>
+        </div>
+      </form>
+
+      <p id="message" role="status"></p>
+      <p id="notice" hidden>추천 이유는 AI가 장소 이름, 주소, 가까운 지하철역을 보고 썼어요. 가기 전에 운영 여부를 확인하세요.</p>
+      <ul id="list"></ul>
+      <p id="again" hidden><button type="button" class="plain">조건 바꿔 다시 찾기</button></p>
+    </div>
+  </main>
+  <footer>장소 정보와 사진: 한국관광공사 TourAPI · 가까운 지하철역: 카카오 로컬 API · 지도의 시도 경계: 통계청 SGIS (가공 vuski/admdongkor)</footer>
+  <script src="/map.e6522c379c.js"></script>
+  <script src="/script.7245f48b4a.js"></script>
+</body>
+</html>
