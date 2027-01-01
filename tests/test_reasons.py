@@ -128,6 +128,36 @@ def test_unreadable_answer_keeps_places(monkeypatch, reply):
     assert body["notice"] == server.REASONS_FAILED
 
 
+@pytest.mark.parametrize(
+    "sentence",
+    [
+        "조용히 쉬기 좋은 펜ション이에요.",  # 실제로 받은 답의 모양: 낱말 가운데가 가타카나
+        "景色이 좋은 곳이에요.",
+        "ゆっくり 쉬어 가세요.",
+    ],
+)
+def test_reason_with_kana_or_hanja_is_not_used(monkeypatch, sentence):
+    answer_with(monkeypatch, json.dumps([{"id": "1", "reason": sentence}, {"id": "2", "reason": "나 이유"}]))
+    body = ask()
+    assert [item["reason"] for item in body["items"]] == [None, "나 이유"]
+    assert body["notice"] == server.REASONS_FAILED
+
+
+def test_letters_from_the_place_name_are_kept(monkeypatch):
+    async def fake(region, place_type):
+        return [{"id": "7", "name": "향교(鄕校)", "address": "서울특별시 종로구", "image": None}]
+
+    monkeypatch.setattr(places, "fetch_places", fake)
+    answer_with(monkeypatch, '[{"id": "1", "reason": "鄕校의 옛 건물을 천천히 둘러보세요."}]')
+    body = ask()
+    assert body["items"][0]["reason"] == "鄕校의 옛 건물을 천천히 둘러보세요."
+    assert "notice" not in body
+
+    # 가운뎃점은 한국어 글에도 쓰이므로 거르지 않는다.
+    answer_with(monkeypatch, '[{"id": "1", "reason": "산책・휴식에 좋아요."}]')
+    assert ask()["items"][0]["reason"] == "산책・휴식에 좋아요."
+
+
 def test_missing_key_keeps_places(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "")
     body = ask()

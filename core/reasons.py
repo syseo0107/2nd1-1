@@ -89,6 +89,12 @@ async def _generate(prompt: str) -> str:
 
 # JSON 규칙에 어긋난 답에서 {"id": ..., "reason": "..."} 한 덩어리를 찾는다.
 ITEM = re.compile(r'\{\s*"id"\s*:\s*"?([^",}\s]+)"?\s*,\s*"reason"\s*:\s*"(.*?)"\s*\}', re.DOTALL)
+# 한국어 문장에 섞여 나온 가나와 한자. LLM이 낱말 가운데를 가나로 쓴 적이 있다(예: "펜ション").
+# 히라가나, 가타카나(반각 포함), 한자를 찾는다. 가운뎃점(・)은 한국어 글에도 쓰이므로 넣지 않는다.
+OTHER_SCRIPT = re.compile(
+    "[\u3041-\u3096\u309d-\u309f\u30a1-\u30fa\u30fc-\u30ff\u31f0-\u31ff\uff66-\uff9f"
+    "\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]"
+)
 # 로그에 남기는 답변 길이. 원인을 찾을 만큼만 남긴다.
 LOG_HEAD = 300
 # 빠진 장소가 있을 때는 답변 전체를 봐야 하므로 더 길게 남긴다. 답변에는 장소 번호와 추천 이유만 있다.
@@ -134,7 +140,7 @@ def parse_answer(text: str) -> list:
 async def fetch_reasons(
     places: list[dict], type_name: str, tone: str, stations: dict | None = None
 ) -> dict[str, str]:
-    """{장소 id: 추천 이유}. 목록에 없는 id와 빈 문장은 버린다."""
+    """{장소 id: 추천 이유}. 목록에 없는 id, 빈 문장, 가나나 한자가 섞인 문장은 버린다."""
     # 어떤 이유로 실패해도 장소 목록은 보여 줘야 하므로 한 가지 오류로 모은다.
     try:
         text = await _generate(build_prompt(places, type_name, tone, stations))
@@ -159,7 +165,24 @@ async def fetch_reasons(
         if place_id and isinstance(reason, str) and reason.strip():
             reasons[place_id] = reason.strip()
 
-    missing = [number for number, place_id in by_number.items() if place_id not in reasons]
+    # 가나나 한자가 섞인 문장은 화면에 내지 않는다. 그 장소는 추천 이유를 받지 못한 것으로 다룬다.
+    # 장소 이름이나 주소에 있는 글자는 받은 정보를 옮긴 것이므로 그대로 둔다.
+    mixed = []
+    for number, place in enumerate(places, start=1):
+        reason = reasons.get(place["id"], "")
+        own = f"{place['name']}{place['address']}"
+        if any(letter not in own for letter in OTHER_SCRIPT.findall(reason)):
+            del reasons[place["id"]]
+            mixed.append(str(number))
+    if mixed:
+        log.warning(
+            "추천 이유에 가나나 한자가 섞여 쓰지 않은 장소 %d곳 (순번 %s). 답변: %r",
+            len(mixed), ", ".join(mixed), text[:LOG_WHOLE],
+        )
+
+    missing = [
+        number for number, place_id in by_number.items() if place_id not in reasons and number not in mixed
+    ]
     if missing:
         # 답은 읽었는데 추천 이유가 빠진 장소가 있다. 왜 빠졌는지 볼 수 있게 답변을 남긴다.
         log.warning("추천 이유가 빠진 장소 %d곳 (순번 %s). 답변: %r", len(missing), ", ".join(missing), text[:LOG_WHOLE])
