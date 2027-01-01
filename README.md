@@ -17,7 +17,7 @@
 ## 사용 방법
 
 1. 배포 주소로 접속합니다. 설치나 로그인은 필요 없습니다.
-2. 지역과 장소 종류를 고릅니다.
+2. 지역과 장소 종류를 고릅니다. 지역은 "지도에서 고르기"를 눌러 지도에서 골라도 됩니다. 지도에서 고른 지역은 지역 칸에 들어갑니다.
 3. 추천 이유 말투를 "차분한 에디터"와 "신난 친구" 가운데 고릅니다.
 4. "찾기"를 누르면 장소 최대 6곳과 추천 이유, 가까운 지하철역이 나옵니다.
 5. "카카오맵에서 보기"를 누르면 장소 위치가 카카오맵 새 탭으로 열립니다.
@@ -66,11 +66,14 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 
 테스트는 `pip install pytest` 후 `python -m pytest` 로 실행합니다. 외부 API를 부르지 않아 키가 없어도 됩니다.
 
+지도 그림(`frontend/map.js`)은 저장소에 들어 있어 다시 만들 필요가 없습니다. 경계 자료가 바뀌어 다시 만들 때는 [vuski/admdongkor](https://github.com/vuski/admdongkor)에서 행정동 경계 GeoJSON을 받아 `python tools/build_map.py <받은 파일>` 을 실행합니다. 도형을 합치고 줄이는 데 Node.js 도구인 mapshaper를 `npx` 로 불러 씁니다.
+
 ## 구조
 
 | 위치 | 역할 |
 |---|---|
 | `frontend/` | 화면. 같은 주소의 `/api/` 경로만 호출 |
+| `frontend/map.js` | 지도에서 지역을 고를 때 쓰는 시도 경계 그림. `tools/build_map.py` 가 만든 파일 |
 | `app.py` | 서버 시작 파일과 `/api/` 경로 |
 | `core/places.py` | TourAPI 호출 (장소 목록) |
 | `core/reasons.py` | Claude 호출과 말투 정의 (추천 이유) |
@@ -80,6 +83,7 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 | `cloudflare/` | Cloudflare Workers 배포 설정 |
 | `.github/workflows/pages.yml` | GitHub Pages 배포 설정 |
 | `tests/` | 자동 테스트 |
+| `tools/build_map.py` | 행정동 경계 자료로 `frontend/map.js` 를 만드는 스크립트. 서비스가 동작할 때는 쓰지 않음 |
 | [기획서.md](기획서.md) | 서비스 기획 |
 | [제작검증기록.md](제작검증기록.md) | 제작 과정과 확인 기록 |
 
@@ -99,3 +103,4 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 
 - 장소 정보와 사진: [한국관광공사 국문 관광정보 서비스](https://www.data.go.kr/data/15101578/openapi.do) (TourAPI)
 - 가까운 지하철역: 카카오 로컬 API
+- 지도의 시도 경계: 본 데이터는 통계청 통계지리정보서비스(SGIS, https://sgis.kostat.go.kr)에서 공공누리 제1유형으로 개방한 행정동 경계를 가공한 것이며(가공: vuski/admdongkor, https://github.com/vuski/admdongkor), CC BY 4.0으로 배포됩니다. 이 저장소는 그 자료(ver20261001)를 시도 단위로 합치고 작은 섬을 빼고 선을 단순하게 줄여 `frontend/map.js` 로 만들었습니다.

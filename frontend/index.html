@@ -19,6 +19,11 @@
       <label>지역
         <select id="region" required disabled></select>
       </label>
+      <button type="button" id="map-toggle" class="plain" aria-expanded="false" aria-controls="map-panel" disabled>지도에서 고르기</button>
+      <div id="map-panel" role="group" aria-label="지도에서 지역 고르기" hidden>
+        <p>지도에서 지역을 누르면 지역 칸에 선택됩니다.</p>
+        <div id="map-canvas"></div>
+      </div>
       <label>장소 종류
         <select id="type" required disabled></select>
       </label>
@@ -32,7 +37,8 @@
     <p id="notice" hidden>추천 이유는 AI가 장소 이름, 주소, 가까운 지하철역을 보고 썼어요. 가기 전에 운영 여부를 확인하세요.</p>
     <ul id="list"></ul>
   </main>
-  <footer>장소 정보와 사진: 한국관광공사 TourAPI · 가까운 지하철역: 카카오 로컬 API</footer>
+  <footer>장소 정보와 사진: 한국관광공사 TourAPI · 가까운 지하철역: 카카오 로컬 API · 지도의 시도 경계: 통계청 SGIS (가공 vuski/admdongkor)</footer>
+  <script src="/map.js"></script>
   <script src="/script.js"></script>
 </body>
 </html>

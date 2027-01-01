@@ -56,6 +56,7 @@ a {
 
 .page p {
   margin: 0 0 8px;
+  overflow-wrap: anywhere; /* 긴 주소가 좁은 화면 밖으로 나가지 않게 한다. */
 }
 
 .home a {
@@ -211,4 +212,99 @@ legend {
 .map {
   display: inline-block;
   padding: 12px 0;
+}
+
+/* 지도에서 지역 고르기. 지역 칸 아래에 펼쳐지고, 고르면 닫힌다. */
+.plain {
+  background: #fff;
+  color: var(--ink);
+}
+
+#map-panel {
+  flex: 0 0 100%;
+}
+
+#map-panel p {
+  margin: 0 0 8px;
+  color: #5c5b54;
+  font-size: 0.875rem;
+}
+
+#map-canvas {
+  position: relative;
+  width: min(100%, 340px);
+}
+
+#map-canvas svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* 선 굵기는 지도가 줄어도 1px로 둔다. 구멍(경기 안의 서울 등)은 비워 둔다. */
+.shape {
+  fill: #fff;
+  fill-rule: evenodd;
+  stroke: var(--ink);
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.frame {
+  fill: transparent;
+  stroke: #5c5b54;
+  stroke-dasharray: 3 3;
+}
+
+.shape.hot {
+  fill: #dfe5d8;
+}
+
+.shape.on {
+  fill: var(--sage);
+}
+
+.shape.off {
+  fill: none;
+  stroke: #b8b5ac;
+  cursor: default;
+}
+
+.frame.hot,
+.frame.on {
+  fill: transparent;
+}
+
+.pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.75rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.pin.hot {
+  background: #dfe5d8;
+}
+
+.pin[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 700;
+}
+
+.inset-name {
+  position: absolute;
+  transform: translate(-50%, 2px);
+  color: #5c5b54;
+  font-size: 0.6875rem;
+  white-space: nowrap;
+  pointer-events: none;
 }
