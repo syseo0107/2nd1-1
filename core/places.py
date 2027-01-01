@@ -2,6 +2,7 @@
 
 import json
 import os
+import time
 from urllib.parse import unquote
 
 from . import http
@@ -21,6 +22,30 @@ PLACE_TYPES = {
     "38": "쇼핑",
     "39": "음식점",
 }
+
+# 시도 목록은 자주 바뀌지 않는다. 한 번 받으면 이 시간 동안 다시 부르지 않고 받아 둔 목록을 쓴다.
+REGIONS_KEEP_SECONDS = 6 * 60 * 60
+
+# 시도 목록을 한 번도 받지 못한 서버가 호출에 실패했을 때 주는 목록.
+# 2027-01-01에 ldongCode2 가 돌려준 값을 순서 그대로 옮겼다. 호출에 성공한 뒤에는 쓰이지 않는다.
+REGIONS_SNAPSHOT = (
+    ("11", "서울특별시"),
+    ("12", "전남광주통합특별시"),
+    ("26", "부산광역시"),
+    ("27", "대구광역시"),
+    ("28", "인천광역시"),
+    ("30", "대전광역시"),
+    ("31", "울산광역시"),
+    ("41", "경기도"),
+    ("43", "충청북도"),
+    ("44", "충청남도"),
+    ("47", "경상북도"),
+    ("48", "경상남도"),
+    ("50", "제주특별자치도"),
+    ("51", "강원특별자치도"),
+    ("52", "전북특별자치도"),
+    ("36110", "세종특별자치시"),
+)
 
 
 class PlacesError(Exception):
@@ -82,6 +107,29 @@ async def fetch_regions() -> list[dict]:
     if not regions:
         raise PlacesError("시도 목록이 비어 있음")
     return regions
+
+
+# 마지막으로 받은 시도 목록과 받은 때. 서버가 떠 있는 동안만 남는다.
+_kept: dict = {"regions": None, "at": 0.0}
+
+
+async def regions() -> tuple[list[dict], str | None]:
+    """(시도 목록, 새로 받지 못한 이유). 새로 받았거나 받아 둔 목록이 아직 쓸 만하면 이유는 None.
+
+    시도 목록이 없으면 화면에서 조건을 고를 수 없어 아무것도 하지 못한다. 그래서 이 호출이 실패해도
+    목록은 돌려준다. 마지막으로 받은 목록을 주고, 받은 적이 없으면 REGIONS_SNAPSHOT 을 준다.
+    실패는 기억해 두지 않으므로 다음 요청에서 다시 부른다.
+    """
+    kept = _kept["regions"]
+    if kept and time.monotonic() - _kept["at"] < REGIONS_KEEP_SECONDS:
+        return kept, None
+    try:
+        fresh = await fetch_regions()
+    except PlacesError as exc:
+        fallback = kept or [{"code": code, "name": name} for code, name in REGIONS_SNAPSHOT]
+        return fallback, str(exc)
+    _kept.update(regions=fresh, at=time.monotonic())
+    return fresh, None
 
 
 def _position(row: dict) -> tuple[float, float] | tuple[None, None]:

@@ -33,6 +33,12 @@ def row(number):
     }
 
 
+@pytest.fixture(autouse=True)
+def nothing_kept(monkeypatch):
+    """테스트마다 서버가 시도 목록을 받은 적이 없는 상태에서 시작한다."""
+    monkeypatch.setattr(places, "_kept", {"regions": None, "at": 0.0})
+
+
 @pytest.fixture
 def tour(monkeypatch):
     """TourAPI가 돌려줄 응답을 정한다."""
@@ -95,17 +101,80 @@ def test_failure_is_reported(tour, reply):
     assert response.json() == {"items": [], "error": server.PLACES_FAILED}
 
 
+SNAPSHOT = [{"code": code, "name": name} for code, name in places.REGIONS_SNAPSHOT]
+
+
 def test_missing_key(monkeypatch):
     monkeypatch.setenv("TOUR_API_KEY", "")
+    # 장소를 찾을 때는 실패를 알린다. 조건 목록은 코드에 적어 둔 시도 목록으로 준다.
     assert client.get(URL).status_code == 502
-    assert client.get("/api/options").status_code == 502
+    response = client.get("/api/options")
+    assert response.status_code == 200
+    assert response.json()["regions"] == SNAPSHOT
 
 
 def test_options(tour):
     tour(tour_response({"item": [{"code": "11", "name": "서울특별시"}]}))
-    body = client.get("/api/options").json()
+    response = client.get("/api/options")
+    body = response.json()
     assert body["regions"] == [{"code": "11", "name": "서울특별시"}]
     assert {"code": "12", "name": "관광지"} in body["types"]
+    assert {"code": "editor", "name": "차분한 에디터"} in body["tones"]
+    assert response.headers["cache-control"] == f"public, max-age={server.OPTIONS_MAX_AGE}"
+
+
+def test_region_list_is_kept(tour):
+    calls = tour(tour_response({"item": [{"code": "11", "name": "서울특별시"}]}))
+    first = client.get("/api/options").json()
+    second = client.get("/api/options").json()
+    assert first["regions"] == second["regions"] == [{"code": "11", "name": "서울특별시"}]
+    # 받아 둔 동안에는 장소 데이터 API를 다시 부르지 않는다.
+    assert len(calls) == 1
+
+    # 받아 둔 시간이 지나면 다시 부른다.
+    places._kept["at"] -= places.REGIONS_KEEP_SECONDS + 1
+    client.get("/api/options")
+    assert len(calls) == 2
+
+
+def test_last_region_list_is_used_on_failure(tour):
+    tour(tour_response({"item": [{"code": "11", "name": "서울특별시"}]}))
+    client.get("/api/options")
+    places._kept["at"] -= places.REGIONS_KEEP_SECONDS + 1
+
+    calls = tour(http.HttpError("ConnectTimeout"))
+    before = len(calls)
+    response = client.get("/api/options")
+    assert response.status_code == 200
+    assert response.json()["regions"] == [{"code": "11", "name": "서울특별시"}]
+    assert response.headers["cache-control"] == "no-store"
+    # 실패는 기억하지 않는다. 다음 요청에서 다시 부른다.
+    client.get("/api/options")
+    assert len(calls) - before == 2
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        http.HttpError("ConnectTimeout"),
+        (401, "Unauthorized"),
+        ok({"response": {"header": {"resultCode": "22"}, "body": {}}}),
+        tour_response(""),
+    ],
+)
+def test_written_region_list_is_used_when_none_was_received(tour, reply):
+    tour(reply)
+    response = client.get("/api/options")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["regions"] == SNAPSHOT
+    assert len(body["regions"]) == 16 and body["regions"][0] == {"code": "11", "name": "서울특별시"}
+    assert body["types"] and body["tones"]
+    assert response.headers["cache-control"] == "no-store"
+
+    # 호출이 다시 되면 새로 받은 목록을 준다.
+    tour(tour_response({"item": [{"code": "50", "name": "제주특별자치도"}]}))
+    assert client.get("/api/options").json()["regions"] == [{"code": "50", "name": "제주특별자치도"}]
 
 
 def test_coordinates_are_checked():
