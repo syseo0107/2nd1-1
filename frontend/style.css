@@ -70,12 +70,24 @@ a {
   font-size: 0.875rem;
 }
 
-form {
+.layout {
+  margin-top: 32px;
+}
+
+.field-name {
+  margin: 0 0 4px;
+}
+
+#picked {
+  margin-left: 6px;
+}
+
+.row {
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
   align-items: end;
-  margin: 32px 0 16px;
+  margin: 0 0 16px;
 }
 
 label {
@@ -164,9 +176,10 @@ footer {
 }
 
 @media (max-width: 480px) {
-  label,
-  select,
-  form > button {
+  .row > label,
+  .row select,
+  .row > button,
+  #map-toggle {
     width: 100%;
   }
 }
@@ -214,25 +227,93 @@ legend {
   padding: 12px 0;
 }
 
-/* 지도에서 지역 고르기. 지역 칸 아래에 펼쳐지고, 고르면 닫힌다. */
+/* 지역 고르기. 지역 목록(단추)과 지도는 같은 선택을 보여 준다. */
+#region-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+
+.chip {
+  position: relative;
+  display: block;
+}
+
+/* 실제 선택 칸은 보이지 않게 단추 위에 겹쳐 둔다. 누르기, 키보드, 화면 낭독기가 모두 이 칸을 쓴다. */
+.chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent; /* 누를 때 네모난 표시가 둥근 단추 밖으로 나오지 않게 한다. */
+}
+
+.chip span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ink);
+  border-radius: 22px;
+  background: #fff;
+  white-space: nowrap;
+}
+
+.chip.hot span {
+  background: #dfe5d8;
+}
+
+.chip input:checked + span {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.chip input:focus-visible + span {
+  outline: 3px solid var(--sage);
+  outline-offset: 2px;
+}
+
+/* 지도. 좁은 화면에서는 접어 두고 단추로 편다. 넓은 화면에서는 늘 보인다(맨 아래 @media). */
 .plain {
   background: #fff;
   color: var(--ink);
 }
 
-#map-panel {
-  flex: 0 0 100%;
+#map-box {
+  margin: 0 0 12px;
 }
 
-#map-panel p {
-  margin: 0 0 8px;
-  color: #5c5b54;
-  font-size: 0.875rem;
+#map-toggle::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: 10px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-3px) rotate(45deg);
+}
+
+#map-toggle[aria-expanded="true"]::after {
+  transform: translateY(1px) rotate(225deg);
 }
 
 #map-canvas {
   position: relative;
+  display: none;
   width: min(100%, 340px);
+  margin-top: 12px;
+}
+
+#map-box.open #map-canvas {
+  display: block;
 }
 
 #map-canvas svg {
@@ -307,4 +388,89 @@ legend {
   font-size: 0.6875rem;
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* 찾기를 누르거나 지도에서 지역을 고르면 화면을 옮긴다. 움직임을 줄이도록 설정한 기기에서는 바로 옮긴다. */
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* 화면을 옮길 때 가장자리에 붙지 않게 둔다. */
+.field-name,
+#message {
+  scroll-margin-top: 16px;
+}
+
+#submit {
+  scroll-margin-bottom: 16px;
+}
+
+/* 넓은 화면: 왼쪽에 지도, 오른쪽에 조건과 결과. 지도는 화면을 내려도 따라온다. */
+@media (min-width: 720px) {
+  .layout {
+    display: grid;
+    grid-template-columns: clamp(280px, 33%, 320px) minmax(0, 1fr);
+    grid-template-rows: repeat(5, auto) 1fr; /* 마지막 줄(장소 목록)이 남는 높이를 가져간다. */
+    column-gap: 32px;
+    align-items: start;
+  }
+
+  /* form 의 자식들이 바로 위 격자에 놓이게 한다. */
+  form {
+    display: contents;
+  }
+
+  #map-box {
+    grid-area: 1 / 1 / -1 / 2;
+    position: sticky;
+    top: 16px;
+    margin: 0;
+  }
+
+  #map-toggle {
+    display: none;
+  }
+
+  /* 창이 낮으면 지도가 화면 높이에 들어오게 줄인다. --ratio 는 지도의 가로/세로 비율이다(script.js). */
+  #map-canvas {
+    display: block;
+    width: min(100%, calc((100vh - 32px) * var(--ratio, 0.565)));
+    margin: 0;
+  }
+
+  .field-name {
+    grid-area: 1 / 2;
+  }
+
+  #region-list {
+    grid-area: 2 / 2;
+    min-height: 96px; /* 지역 목록을 받기 전에도 두 줄 자리를 잡아 둔다. */
+  }
+
+  .row {
+    grid-area: 3 / 2;
+  }
+
+  #message {
+    grid-area: 4 / 2;
+  }
+
+  #notice {
+    grid-area: 5 / 2;
+  }
+
+  #list {
+    grid-area: 6 / 2;
+  }
+
+  /* 지도 자료를 받지 못했을 때는 한 단으로 둔다. */
+  .layout.no-map {
+    display: block;
+  }
 }
