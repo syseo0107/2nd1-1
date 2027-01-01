@@ -17,7 +17,7 @@
 ## 사용 방법
 
 1. 배포 주소로 접속합니다. 설치나 로그인은 필요 없습니다.
-2. 지역과 장소 종류를 고릅니다. 지역은 "지도에서 고르기"를 눌러 지도에서 골라도 됩니다. 지도에서 고른 지역은 지역 칸에 들어갑니다.
+2. 지역과 장소 종류를 고릅니다. 지역은 지역 목록의 버튼을 누르거나 지도에서 지역을 눌러 고릅니다. 어느 쪽에서 골라도 목록과 지도에 같은 지역이 표시됩니다. 좁은 화면에서는 "지도에서 고르기"를 눌러 지도를 폅니다.
 3. 추천 이유 말투를 "차분한 에디터"와 "신난 친구" 가운데 고릅니다.
 4. "찾기"를 누르면 장소 최대 6곳과 추천 이유, 가까운 지하철역이 나옵니다.
 5. "카카오맵에서 보기"를 누르면 장소 위치가 카카오맵 새 탭으로 열립니다.
@@ -50,6 +50,8 @@
 
 화면과 서버는 `https://2nd1-1.uxdbea.com` 한 주소에서 동작합니다. 이 주소로 온 요청 가운데 `/api/` 로 시작하는 것만 Cloudflare Workers의 서버로 가고, 나머지는 GitHub Pages의 화면으로 갑니다.
 
+브라우저는 스크립트와 스타일 파일을 한 번 받으면 4시간 동안 다시 받지 않습니다(Cloudflare의 브라우저 캐시 설정). HTML은 10분마다 다시 받습니다. 그래서 화면을 배포할 때 `style.css`, `map.js`, `script.js`의 이름에 내용에서 뽑은 값을 넣습니다(예: `script.3bba7e79f6.js`). 내용이 바뀌면 이름이 바뀌어, 새 HTML이 옛 스크립트와 함께 쓰이지 않습니다. 저장소 안의 파일 이름은 그대로입니다.
+
 미션이 권장한 Vercel 대신 이 구성을 쓴 이유는 다음과 같습니다. 화면은 GitHub Pages로 배포하기로 했는데, GitHub Pages는 정적 파일만 제공해 Python 서버를 실행할 수 없습니다. 그래서 서버를 따로 두되 같은 주소에서 동작하도록, 도메인(uxdbea.com)을 관리하는 Cloudflare의 Workers에 서버를 올리고 `/api/*` 경로만 연결했습니다.
 
 ## 내 컴퓨터에서 실행
@@ -73,7 +75,7 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 | 위치 | 역할 |
 |---|---|
 | `frontend/` | 화면. 같은 주소의 `/api/` 경로만 호출 |
-| `frontend/map.js` | 지도에서 지역을 고를 때 쓰는 시도 경계 그림. `tools/build_map.py` 가 만든 파일 |
+| `frontend/map.js` | 지역을 고르는 지도의 시도 경계 그림(SVG 경로). `tools/build_map.py` 가 만든 파일 |
 | `app.py` | 서버 시작 파일과 `/api/` 경로 |
 | `core/places.py` | TourAPI 호출 (장소 목록) |
 | `core/reasons.py` | Claude 호출과 말투 정의 (추천 이유) |
@@ -81,7 +83,7 @@ http://localhost:8000 에서 화면이, http://localhost:8000/api/ping 에서 `{
 | `core/http.py` | 외부 API 요청 공통 함수 |
 | `prompts/reason.txt` | 추천 이유 프롬프트 |
 | `cloudflare/` | Cloudflare Workers 배포 설정 |
-| `.github/workflows/pages.yml` | GitHub Pages 배포 설정 |
+| `.github/workflows/pages.yml` | GitHub Pages 배포 설정. 스크립트와 스타일 파일 이름에 내용에서 뽑은 값을 넣는 단계가 있음 |
 | `tests/` | 자동 테스트 |
 | `tools/build_map.py` | 행정동 경계 자료로 `frontend/map.js` 를 만드는 스크립트. 서비스가 동작할 때는 쓰지 않음 |
 | [기획서.md](기획서.md) | 서비스 기획 |
