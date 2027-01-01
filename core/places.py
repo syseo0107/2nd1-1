@@ -3,12 +3,14 @@
 import json
 import os
 import time
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 from . import http
 
 BASE_URL = "https://apis.data.go.kr/B551011/KorService2"
 TIMEOUT_SECONDS = 8
+# 정상이 아닌 응답을 로그에 남길 때의 길이. 원인을 찾을 만큼만 남긴다.
+LOG_HEAD = 200
 
 # LLM에 보내고 화면에 보여 줄 장소 수의 상한
 MAX_PLACES = 6
@@ -52,6 +54,15 @@ class PlacesError(Exception):
     """장소 데이터 API에서 정상 응답을 받지 못했다."""
 
 
+def _head(text: str, key: str) -> str:
+    """로그에 남길 응답 앞부분. 인증키가 들어 있으면 가린다."""
+    head = text[:LOG_HEAD]
+    plain = unquote(key)
+    for secret in (key, plain, quote(plain, safe="")):
+        head = head.replace(secret, "***")
+    return head
+
+
 async def _call(operation: str, params: dict) -> list[dict]:
     key = os.getenv("TOUR_API_KEY", "").strip()
     if not key:
@@ -71,14 +82,15 @@ async def _call(operation: str, params: dict) -> list[dict]:
     except http.HttpError as exc:
         raise PlacesError(f"연결 실패: {exc}") from None
 
+    # 정상이 아닌 응답은 왜 그런지 알 수 있게 앞부분을 함께 남긴다. 이 글은 로그에만 쓰이고 화면에는 가지 않는다.
     if status != 200:
-        raise PlacesError(f"HTTP {status}")
+        raise PlacesError(f"HTTP {status}. 응답 앞부분: {_head(text, key)!r}")
 
     # 키 오류 등은 HTTP 200이어도 XML이나 다른 모양의 JSON으로 온다.
     try:
         data = json.loads(text)
     except ValueError:
-        raise PlacesError("JSON이 아닌 응답(인증키 오류일 수 있음)") from None
+        raise PlacesError(f"JSON이 아닌 응답(인증키 오류일 수 있음). 응답 앞부분: {_head(text, key)!r}") from None
 
     try:
         header = data["response"]["header"]
@@ -86,9 +98,9 @@ async def _call(operation: str, params: dict) -> list[dict]:
         code = header["resultCode"]
     except (KeyError, TypeError):
         code = data.get("resultCode") if isinstance(data, dict) else None
-        raise PlacesError(f"예상과 다른 응답 모양, resultCode={code}") from None
+        raise PlacesError(f"예상과 다른 응답 모양, resultCode={code}. 응답 앞부분: {_head(text, key)!r}") from None
     if code != "0000":
-        raise PlacesError(f"오류 응답, resultCode={code}")
+        raise PlacesError(f"오류 응답, resultCode={code}. 응답 앞부분: {_head(text, key)!r}")
 
     # 결과가 0건이면 items가 빈 문자열로 온다.
     items = body.get("items") or {}

@@ -177,6 +177,16 @@ def test_written_region_list_is_used_when_none_was_received(tour, reply):
     assert client.get("/api/options").json()["regions"] == [{"code": "50", "name": "제주특별자치도"}]
 
 
+def test_odd_response_is_logged_without_the_key(tour, caplog):
+    # 정상이 아닌 응답은 앞부분을 로그에 남긴다. 인증키가 들어 있어도 로그에는 남기지 않는다.
+    tour(ok({"OpenAPI_ServiceResponse": {"cmmMsgHeader": {"returnAuthMsg": "ERROR abc+def== abc%2Bdef%3D%3D"}}}))
+    response = client.get(URL)
+    assert response.status_code == 502
+    assert response.json() == {"items": [], "error": server.PLACES_FAILED}
+    assert "returnAuthMsg" in caplog.text
+    assert "abc+def==" not in caplog.text and "abc%2Bdef%3D%3D" not in caplog.text
+
+
 def test_coordinates_are_checked():
     assert places._position({"mapx": "126.97", "mapy": "37.57"}) == (126.97, 37.57)
     assert places._position({"mapx": "0", "mapy": "0"}) == (None, None)
