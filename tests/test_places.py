@@ -111,6 +111,8 @@ def test_missing_key(monkeypatch):
     response = client.get("/api/options")
     assert response.status_code == 200
     assert response.json()["regions"] == SNAPSHOT
+    # 시도 목록을 받지 못한 것도 화면에 알린다.
+    assert response.json()["notice"] == server.REGIONS_KEPT
 
 
 def test_options(tour):
@@ -120,6 +122,7 @@ def test_options(tour):
     assert body["regions"] == [{"code": "11", "name": "서울특별시"}]
     assert {"code": "12", "name": "관광지"} in body["types"]
     assert {"code": "editor", "name": "차분한 에디터"} in body["tones"]
+    assert "notice" not in body
     assert response.headers["cache-control"] == f"public, max-age={server.OPTIONS_MAX_AGE}"
 
 
@@ -147,6 +150,7 @@ def test_last_region_list_is_used_on_failure(tour):
     response = client.get("/api/options")
     assert response.status_code == 200
     assert response.json()["regions"] == [{"code": "11", "name": "서울특별시"}]
+    assert response.json()["notice"] == server.REGIONS_KEPT
     assert response.headers["cache-control"] == "no-store"
     # 실패는 기억하지 않는다. 다음 요청에서 다시 부른다.
     client.get("/api/options")
@@ -170,11 +174,16 @@ def test_written_region_list_is_used_when_none_was_received(tour, reply):
     assert body["regions"] == SNAPSHOT
     assert len(body["regions"]) == 16 and body["regions"][0] == {"code": "11", "name": "서울특별시"}
     assert body["types"] and body["tones"]
+    assert body["notice"] == server.REGIONS_KEPT
     assert response.headers["cache-control"] == "no-store"
 
-    # 호출이 다시 되면 새로 받은 목록을 준다.
+    # 호출이 다시 되면 새로 받은 목록을 안내 없이 준다.
     tour(tour_response({"item": [{"code": "50", "name": "제주특별자치도"}]}))
-    assert client.get("/api/options").json()["regions"] == [{"code": "50", "name": "제주특별자치도"}]
+    assert client.get("/api/options").json() == {
+        "regions": [{"code": "50", "name": "제주특별자치도"}],
+        "types": body["types"],
+        "tones": body["tones"],
+    }
 
 
 def test_odd_response_is_logged_without_the_key(tour, caplog):

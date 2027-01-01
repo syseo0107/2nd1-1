@@ -24,6 +24,7 @@ logging.getLogger("httpx2").setLevel(logging.WARNING)
 
 PLACES_FAILED = "장소 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."
 REASONS_FAILED = "추천 이유를 불러오지 못한 장소가 있습니다."
+REGIONS_KEPT = "지역 목록을 새로 받지 못했습니다. 받아 둔 목록에서 고를 수 있습니다."
 BAD_REQUEST = "지역, 장소 종류, 말투를 다시 골라 주세요."
 # 브라우저가 조건 목록(/api/options)을 다시 받지 않고 쓰는 시간(초)
 OPTIONS_MAX_AGE = 600
@@ -40,17 +41,17 @@ async def ping():
 async def options():
     """화면의 조건 칸에 넣을 지역, 장소 종류, 말투."""
     # 시도 목록 호출이 실패해도 조건은 고를 수 있게 받아 둔 목록을 준다.
-    # 장소 데이터 API의 실패는 장소를 찾을 때(/api/recommend) 화면에 알린다.
+    # 실패는 숨기지 않는다. 안내(notice)를 함께 돌려주고 화면이 그 안내를 보여 준다.
     regions, failure = await places.regions()
-    if failure:
-        log.error("시도 목록 호출 실패, 받아 둔 목록을 줌: %s", failure)
     types = [{"code": code, "name": name} for code, name in places.PLACE_TYPES.items()]
     tones = [{"code": code, "name": tone["name"]} for code, tone in reasons.TONES.items()]
+    body = {"regions": regions, "types": types, "tones": tones}
+    if failure:
+        log.error("시도 목록 호출 실패, 받아 둔 목록을 줌: %s", failure)
+        body["notice"] = REGIONS_KEPT
     # 새로 받은 목록은 브라우저도 잠시 다시 쓴다. 실패해서 준 목록은 브라우저에 남기지 않는다.
     cache = "no-store" if failure else f"public, max-age={OPTIONS_MAX_AGE}"
-    return JSONResponse(
-        {"regions": regions, "types": types, "tones": tones}, headers={"Cache-Control": cache}
-    )
+    return JSONResponse(body, headers={"Cache-Control": cache})
 
 
 @app.get("/api/recommend")

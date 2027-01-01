@@ -246,6 +246,7 @@ const kept = new Map(); // 주소의 조건 → 서버가 준 결과. 뒤로 가
 let ready = false; // 지역 목록을 받아 고를 수 있게 됐는가
 let shown = null; // 지금 보이는 결과를 찾은 조건. 보이는 결과가 없으면 null.
 let turn = 0; // 찾기를 시작할 때마다 하나씩 는다. 늦게 온 앞선 답을 버리는 데 쓴다.
+let idle = ""; // 찾기 전에 보일 안내. 서버가 지역 목록을 새로 받지 못했다고 알리면 그 글이 들어간다.
 
 function conditions() {
   return { region: chosenRegion(), type: type.value, tone: tones.querySelector("input:checked")?.value };
@@ -289,7 +290,7 @@ function clearResult() {
   list.replaceChildren();
   showNotice(false);
   again.hidden = true;
-  showMessage("");
+  showMessage(idle);
   document.title = TITLE;
 }
 
@@ -366,6 +367,7 @@ async function loadOptions() {
   fillSelect(type, data.types);
   fillTones(data.tones);
   ready = true;
+  idle = data.notice ?? "";
   // 주소의 조건이 목록에 있으면 그 조건으로 바로 찾는다. 없으면 처음 모습으로 둔다.
   if (applyAddress()) {
     search({ record: false });
